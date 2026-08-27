@@ -1,0 +1,43 @@
+#!/bin/bash
+
+# 使用する PHP バイナリの検出
+PHP_BIN="php"
+if command -v php >/dev/null 2>&1; then
+  PHP_BIN="php"
+elif [ -f "./php" ]; then
+  PHP_BIN="./php"
+fi
+
+# アサート関数（テスト検証用）
+# 第1引数: 期待される終了コード (expected)
+# 第2引数: コンパイラへの入力文字列 (input)
+assert() {
+  expected="$1"
+  input="$2"
+
+  # phpcc.php でアセンブリを生成し tmp.s に保存
+  $PHP_BIN phpcc.php "$input" > tmp.s || exit 1
+
+  # gcc で tmp.s をアセンブル・リンクして実行可能ファイル tmp を作成
+  gcc -static -o tmp tmp.s || exit 1
+
+  # 実行可能ファイル tmp を実行
+  ./tmp
+
+  # 実行後の終了コード ($?) を取得
+  actual="$?"
+
+  # 結果の検証
+  if [ "$actual" = "$expected" ]; then
+    echo "$input => $actual"
+  else
+    echo "$input => $expected expected, but got $actual"
+    exit 1
+  fi
+}
+
+# --- ステップ2 のテストケース ---
+assert 0 0
+assert 42 42
+
+echo "OK"
