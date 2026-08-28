@@ -19,7 +19,7 @@ assert() {
   $PHP_BIN phpcc.php "$input" > tmp.s || exit 1
 
   # gcc で tmp.s をアセンブル・リンクして実行可能ファイル tmp を作成
-  gcc -static -o tmp tmp.s || exit 1
+  gcc -o tmp tmp.s || exit 1
 
   # 実行可能ファイル tmp を実行
   ./tmp
@@ -45,5 +45,9 @@ assert 21 "5+20-4"
 assert 41 "12+34-5"
 assert 10 "5+5"
 assert 4 "10-6"
+
+# --- ステップ4 のテストケース ---
+assert 21 " 5 + 20 - 4 "
+assert 41 "  12 +   34 - 5   "
 
 echo "OK"
