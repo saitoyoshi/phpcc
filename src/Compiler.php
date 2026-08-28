@@ -6,7 +6,7 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ2では、入力された単一の数値（例: "42"）をそのままプログラムの終了コードとして返すアセンブリを出力します。
+ * ステップ3では、加算（+）および減算（-）演算子に対応します。（例: "5+20-4"）
  */
 class Compiler {
 
@@ -26,20 +26,20 @@ class Compiler {
     /**
      * ソースコード文字列を受け取り、コンパイル（アセンブリコードの生成）を行います。
      *
-     * @param string $input 入力文字列 (例: "42")
+     * @param string $input 入力文字列 (例: "5+20-4")
      * @return string 生成された Intel 構文の x86-64 アセンブリコード
      */
     public function compile(string $input): string {
-        // 前後の不要な空白を取り除きます (例: "  42 \n" -> "42")
+        // 前後の不要な空白を取り除きます (例: "  5+20-4 \n" -> "5+20-4")
         $trimmedInput = trim($input);
 
-        // 入力が数値（整数の文字列）であるかどうかを判定します
-        if (!is_numeric($trimmedInput)) {
-            self::error("数値を指定してください: '{$input}'");
+        // 入力が空文字列の場合はエラーを出力します
+        if ($trimmedInput === '') {
+            self::error("入力が空です");
         }
 
-        // 文字列を整数型 (int) に変換します
-        $val = (int)$trimmedInput;
+        // 文字列の読み取り位置を保持するインデックス
+        $p = 0;
 
         // アセンブリコードを行ごとに配列として組み立てます
         $asm = [];
@@ -54,18 +54,68 @@ class Compiler {
         // 3. main 関数のラベル（プログラムの実行開始地点）を定義します
         $asm[] = "main:";
 
-        // 4. 指定された数値 ($val) を RAX レジスタにセットします
-        // C言語の関数返り値は、x86-64 呼び出し規約において RAX レジスタに格納して返します
-        $asm[] = "  mov rax, {$val}";
+        // 4. 最初の数値を読み取り、RAX レジスタにセットします
+        // 例: "5+20-4" の最初の "5" を読み取り、"mov rax, 5" を生成します
+        $firstNum = $this->readNumber($trimmedInput, $p);
+        $asm[] = "  mov rax, {$firstNum}";
 
-        // 5. 関数から復帰（リターン）します
+        // 5. 続く '+ 数値' または '- 数値' を順番に処理します
+        $len = strlen($trimmedInput);
+        while ($p < $len) {
+            $op = $trimmedInput[$p];
+
+            if ($op === '+') {
+                $p++; // '+' をスキップします
+                $num = $this->readNumber($trimmedInput, $p);
+                // add 命令で RAX レジスタに値を加算します
+                $asm[] = "  add rax, {$num}";
+            } elseif ($op === '-') {
+                $p++; // '-' をスキップします
+                $num = $this->readNumber($trimmedInput, $p);
+                // sub 命令で RAX レジスタから値を減算します
+                $asm[] = "  sub rax, {$num}";
+            } else {
+                // '+' または '-' 以外の文字が現れた場合はエラーとします
+                self::error("予期しない文字です: '{$op}'");
+            }
+        }
+
+        // 6. 関数から復帰（リターン）します
         // main 関数から ret すると、RAX レジスタの値がプログラムの終了ステータスコード ($?) になります
         $asm[] = "  ret";
 
-        // 6. GNUスタックが実行不可であることを指示するセクション（リンカ警告を防止）
+        // 7. GNUスタックが実行不可であることを指示するセクション（リンカ警告を防止）
         $asm[] = '.section .note.GNU-stack,"",@progbits';
 
         // 配列の要素を改行コード ("\n") で連結して1つの文字列にします
         return implode("\n", $asm) . "\n";
     }
+
+    /**
+     * 文字列の現在位置から連続する数字を読み取り、整数値として返します。
+     * 読み進めた分だけインデックス $p を進めます。
+     *
+     * @param string $input 入力文字列
+     * @param int &$p 現在の読み取り位置（参照渡し）
+     * @return int 取得した整数値
+     */
+    private function readNumber(string $input, int &$p): int {
+        $start = $p;
+        $len = strlen($input);
+
+        // 数字 (0-9) が続く間、インデックスを進めます
+        while ($p < $len && ctype_digit($input[$p])) {
+            $p++;
+        }
+
+        // 1文字も数字を読み取れなかった場合はエラーを出力します
+        if ($start === $p) {
+            $char = $p < $len ? $input[$p] : 'EOF';
+            self::error("数値を指定してください: '{$char}'");
+        }
+
+        // 切り出した数字文字列を int に変換して返します
+        return (int)substr($input, $start, $p - $start);
+    }
 }
+

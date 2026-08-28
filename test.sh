@@ -40,4 +40,10 @@ assert() {
 assert 0 0
 assert 42 42
 
+# --- ステップ3 のテストケース ---
+assert 21 "5+20-4"
+assert 41 "12+34-5"
+assert 10 "5+5"
+assert 4 "10-6"
+
 echo "OK"
