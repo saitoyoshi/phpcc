@@ -7,8 +7,7 @@ namespace Compiler;
  * 
  * 入力された C言語サブセットのソースコード文字列を解析し、
  * トークン（Token）の単方向連結リストに分割（トークナイズ / 字句解析）するクラスです。
- * 
- * トークン間の空白文字（スペース、タブ、改行など）は自動的にスキップされます。
+ * 各トークンにソースコード上の位置情報 ($pos) を記録します。
  */
 class Tokenizer {
 
@@ -22,9 +21,8 @@ class Tokenizer {
         $p = 0;
         $len = strlen($input);
 
-        // ダミーの先頭ノード（ダミーヘッド）を作成します。
-        // これにより、連結リストの末尾追加処理を簡潔に書くことができます。
-        $head = new Token(TokenKind::EOF, '');
+        // ダミーの先頭ノード（ダミーヘッド）を作成します
+        $head = new Token(TokenKind::EOF, '', 0);
         $cur = $head;
 
         while ($p < $len) {
@@ -38,7 +36,7 @@ class Tokenizer {
 
             // 2. '+' または '-' 記号の処理
             if ($char === '+' || $char === '-') {
-                $token = new Token(TokenKind::RESERVED, $char);
+                $token = new Token(TokenKind::RESERVED, $char, $p);
                 $cur->next = $token;
                 $cur = $token;
                 $p++;
@@ -52,18 +50,18 @@ class Tokenizer {
                     $p++;
                 }
                 $numStr = substr($input, $start, $p - $start);
-                $token = new Token(TokenKind::NUM, $numStr, (int)$numStr);
+                $token = new Token(TokenKind::NUM, $numStr, $start, (int)$numStr);
                 $cur->next = $token;
                 $cur = $token;
                 continue;
             }
 
-            // 4. 解析できない未知の文字が現れた場合はエラーを出力します
-            Compiler::error("トークナイズできません: '{$char}'");
+            // 4. 解析できない未知の文字が現れた場合は、正確な位置を指し示してエラーを出力します
+            Compiler::errorAt($input, $p, "トークナイズできません");
         }
 
         // 入力の終端を表す EOF トークンを連結リストの末尾に追加します
-        $cur->next = new Token(TokenKind::EOF, '');
+        $cur->next = new Token(TokenKind::EOF, '', $p);
 
         // ダミーヘッドの次のノードが、実際の最初のトークンになります
         return $head->next;
