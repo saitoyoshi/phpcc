@@ -27,7 +27,7 @@ C言語のソースコード（または数式・文）を入力として取り�
 - [x] **3. + と - 演算子を追加** (完了)
 - [x] **4. トークン間の空白文字を許可するトークナイザを追加** (完了)
 - [x] **5. エラーメッセージを改善** (完了)
-- [ ] **6. *、/ および () を追加**
+- [x] **6. *、/ および () を追加** (完了)
 - [ ] **7. 単項のプラスとマイナスを追加**
 - [ ] **8. ==、!=、<=、>= 演算子を追加**
 - [ ] **9. セミコロンで区切られた複数の文に対応**
@@ -56,7 +56,7 @@ C言語のソースコード（または数式・文）を入力として取り�
 ### 1. アセンブリの生成
 
 ```bash
-php phpcc.php "5+20-4"
+php phpcc.php "(1 + 2) * 3"
 ```
 
 実行結果（標準出力）：
@@ -64,9 +64,18 @@ php phpcc.php "5+20-4"
 .intel_syntax noprefix
 .globl main
 main:
-  mov rax, 5
-  add rax, 20
-  sub rax, 4
+  push 1
+  push 2
+  pop rdi
+  pop rax
+  add rax, rdi
+  push rax
+  push 3
+  pop rdi
+  pop rax
+  imul rax, rdi
+  push rax
+  pop rax
   ret
 ```
 

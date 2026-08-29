@@ -6,14 +6,10 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ5では、エラーが発生した位置をソースコード上に `^` マークで指し示す詳細なエラーメッセージ表示に対応しました。
+ * ステップ6では、乗算 (*)、除算 (/)、およびカッコ () による優先順位制御に対応し、
+ * Tokenizer（字句解析）-> Parser（構文解析/AST生成）-> CodeGen（スタックマシンコード生成）の3段階パイプラインに進化しました。
  */
 class Compiler {
-
-    /**
-     * 処理中のソースコード全体を保持するプロパティ（エラー位置表示用）
-     */
-    private string $input = '';
 
     /**
      * エラーメッセージを標準エラー出力(STDERR)に出力してプログラムを異常終了させるヘルパー関数
@@ -28,11 +24,6 @@ class Compiler {
 
     /**
      * ソースコード上の特定の文字位置 ($pos) を `^` マークで指し示すエラーメッセージを出力して終了する関数
-     *
-     * 【出力例】
-     * エラー: 数値を指定してください
-     *  5 + + 20
-     *     ^
      *
      * @param string $input ソースコード全体の文字列
      * @param int $pos エラーが発生した文字位置 (0始まり)
@@ -49,17 +40,19 @@ class Compiler {
     /**
      * ソースコード文字列を受け取り、コンパイル（アセンブリコードの生成）を行います。
      *
-     * @param string $input 入力文字列 (例: " 5 + 20 - 4 ")
+     * @param string $input 入力文字列 (例: "(1 + 2) * 3")
      * @return string 生成された Intel 構文の x86-64 アセンブリコード
      */
     public function compile(string $input): string {
-        $this->input = $input;
-
-        // 1. トークナイザを使用して、入力文字列をトークンの連結リストに変換します
+        // 1. 字句解析 (Tokenizer) : 文字列をトークン連結リストに分割します
         $tokenizer = new Tokenizer();
         $token = $tokenizer->tokenize($input);
 
-        // アセンブリコードを行ごとに配列として組み立てます
+        // 2. 構文解析 (Parser) : トークン連結リストから AST (抽象構文木) を構築します
+        $parser = new Parser();
+        $node = $parser->parse($input, $token);
+
+        // 3. コード生成 (CodeGen) : AST から x86-64 アセンブリコードを生成します
         $asm = [];
 
         // Intel構文のアセンブラ指示子と main 関数の宣言を出力します
@@ -67,71 +60,62 @@ class Compiler {
         $asm[] = ".globl main";
         $asm[] = "main:";
 
-        // 2. 最初の数値を読み取り、RAX レジスタにセットします
-        $firstNum = $this->expectNumber($token);
-        $asm[] = "  mov rax, {$firstNum}";
+        // AST からスタックマシン命令群を生成します
+        $this->genCode($node, $asm);
 
-        // 3. 続く '+ 数値' または '- 数値' を順番に消費してアセンブリを出力します
-        while (!$this->atEof($token)) {
-            if ($this->consume($token, '+')) {
-                $num = $this->expectNumber($token);
-                $asm[] = "  add rax, {$num}";
-            } elseif ($this->consume($token, '-')) {
-                $num = $this->expectNumber($token);
-                $asm[] = "  sub rax, {$num}";
-            } else {
-                self::errorAt($this->input, $token->pos, "予期しないトークンです");
-            }
-        }
-
-        // 4. 関数から復帰（リターン）します
+        // スタックのトップにある計算結果を RAX レジスタに取り出してリターンします
+        $asm[] = "  pop rax";
         $asm[] = "  ret";
 
-        // 5. GNUスタックが実行不可であることを指示するセクション（リンカ警告を防止）
+        // GNUスタックが実行不可であることを指示するセクション（リンカ警告を防止）
         $asm[] = '.section .note.GNU-stack,"",@progbits';
 
+        // 配列の要素を改行コード ("\n") で連結して1つの文字列にします
         return implode("\n", $asm) . "\n";
     }
 
     /**
-     * 現在のトークンが指定された記号 ($op) である場合、トークンを1つ進めて true を返します。
-     * そうでない場合はトークンを進めずに false を返します。
+     * AST (抽象構文木) ノードから x86-64 アセンブリコードを再帰的に生成します（スタックマシン方式）
      *
-     * @param Token &$token 現在のトークン参照
-     * @param string $op 期待する記号文字列 (例: "+", "-")
-     * @return bool 記号と一致した場合は true、一致しない場合は false
+     * @param Node $node 対象のASTノード
+     * @param array &$asm 生成されるアセンブリコード行の配列
      */
-    private function consume(Token &$token, string $op): bool {
-        if ($token->kind !== TokenKind::RESERVED || $token->val !== $op) {
-            return false;
+    private function genCode(Node $node, array &$asm): void {
+        // 数値ノードの場合は、その数値をスタックに push して終了します
+        if ($node->kind === NodeKind::NUM) {
+            $asm[] = "  push {$node->val}";
+            return;
         }
-        $token = $token->next;
-        return true;
-    }
 
-    /**
-     * 現在のトークンが数値である場合、トークンを1つ進めてその数値 (int) を返します。
-     * 数値でない場合はエラー位置を示して終了します。
-     *
-     * @param Token &$token 現在のトークン参照
-     * @return int 取得した数値
-     */
-    private function expectNumber(Token &$token): int {
-        if ($token->kind !== TokenKind::NUM) {
-            self::errorAt($this->input, $token->pos, "数値を指定してください");
+        // 二項演算ノードの場合、まず左右の子ノードのコードを再帰的に生成します
+        // （計算結果がそれぞれスタックに push されます）
+        $this->genCode($node->lhs, $asm);
+        $this->genCode($node->rhs, $asm);
+
+        // スタックから右辺と左辺の計算結果をレジスタに取り出します
+        $asm[] = "  pop rdi"; // 右辺の計算結果
+        $asm[] = "  pop rax"; // 左辺の計算結果
+
+        // ノードの種類に応じた x86-64 命令を出力します
+        switch ($node->kind) {
+            case NodeKind::ADD:
+                $asm[] = "  add rax, rdi";
+                break;
+            case NodeKind::SUB:
+                $asm[] = "  sub rax, rdi";
+                break;
+            case NodeKind::MUL:
+                $asm[] = "  imul rax, rdi";
+                break;
+            case NodeKind::DIV:
+                // RAX を RDX:RAX にサイン拡張 (cqo) し、idiv で除算を行います
+                // idiv rdi は (RDX:RAX / RDI) を計算し、商を RAX に、余りを RDX に格納します
+                $asm[] = "  cqo";
+                $asm[] = "  idiv rdi";
+                break;
         }
-        $val = $token->intVal;
-        $token = $token->next;
-        return $val;
-    }
 
-    /**
-     * トークンが入力の終端 (EOF) に達しているかを判定します。
-     *
-     * @param Token $token 現在のトークン
-     * @return bool EOF の場合は true、それ以外は false
-     */
-    private function atEof(Token $token): bool {
-        return $token->kind === TokenKind::EOF;
+        // 計算結果 (RAX) をスタックに push して戻します
+        $asm[] = "  push rax";
     }
 }

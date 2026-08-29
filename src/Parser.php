@@ -1,0 +1,142 @@
+<?php
+
+namespace Compiler;
+
+/**
+ * Parser クラス
+ * 
+ * トークナイズされたトークン連結リストを受け取り、再帰降下構文解析（Recursive Descent Parsing）によって
+ * 抽象構文木（AST: Abstract Syntax Tree）を構築する構文解析器（パーサ）です。
+ * 
+ * 【文法規則 (EBNF)】
+ * expr    = mul ("+" mul | "-" mul)*
+ * mul     = primary ("*" primary | "/" primary)*
+ * primary = num | "(" expr ")"
+ */
+class Parser {
+
+    private string $input = '';
+    private Token $token;
+
+    /**
+     * トークン連結リストを構文解析し、ASTのルートノードを返します。
+     *
+     * @param string $input ソースコード全体の文字列 (エラー表示用)
+     * @param Token $token トークン連結リストの先頭ノード
+     * @return Node 構築された AST のルートノード
+     */
+    public function parse(string $input, Token $token): Node {
+        $this->input = $input;
+        $this->token = $token;
+
+        $node = $this->expr();
+
+        // 式の解析後、トークンが EOF に達していなければ予期しない文字が存在するためエラーとします
+        if ($this->token->kind !== TokenKind::EOF) {
+            Compiler::errorAt($this->input, $this->token->pos, "余分な文字が存在します");
+        }
+
+        return $node;
+    }
+
+    /**
+     * expr = mul ("+" mul | "-" mul)*
+     * 加算・減算を解析します（優先度: 低）
+     *
+     * @return Node
+     */
+    private function expr(): Node {
+        $node = $this->mul();
+
+        while (true) {
+            if ($this->consume('+')) {
+                $node = new Node(NodeKind::ADD, $node, $this->mul());
+            } elseif ($this->consume('-')) {
+                $node = new Node(NodeKind::SUB, $node, $this->mul());
+            } else {
+                return $node;
+            }
+        }
+    }
+
+    /**
+     * mul = primary ("*" primary | "/" primary)*
+     * 乗算・除算を解析します（優先度: 高）
+     *
+     * @return Node
+     */
+    private function mul(): Node {
+        $node = $this->primary();
+
+        while (true) {
+            if ($this->consume('*')) {
+                $node = new Node(NodeKind::MUL, $node, $this->primary());
+            } elseif ($this->consume('/')) {
+                $node = new Node(NodeKind::DIV, $node, $this->primary());
+            } else {
+                return $node;
+            }
+        }
+    }
+
+    /**
+     * primary = num | "(" expr ")"
+     * 数値またはかっこで囲まれた式を解析します
+     *
+     * @return Node
+     */
+    private function primary(): Node {
+        // カッコ "(" expr ")" の解析
+        if ($this->consume('(')) {
+            $node = $this->expr();
+            $this->expect(')');
+            return $node;
+        }
+
+        // 数値ノードの解析
+        return new Node(NodeKind::NUM, null, null, $this->expectNumber());
+    }
+
+    /**
+     * 現在のトークンが指定された記号 ($op) である場合、トークンを1つ進めて true を返します。
+     * そうでない場合はトークンを進めずに false を返します。
+     *
+     * @param string $op 期待する記号文字列 (例: "+", "*", "(")
+     * @return bool 記号と一致した場合は true、一致しない場合は false
+     */
+    private function consume(string $op): bool {
+        if ($this->token->kind !== TokenKind::RESERVED || $this->token->val !== $op) {
+            return false;
+        }
+        $this->token = $this->token->next;
+        return true;
+    }
+
+    /**
+     * 現在のトークンが指定された記号 ($op) であることを要求し、トークンを1つ進めます。
+     * 異なる場合はエラーを出力してプログラムを終了します。
+     *
+     * @param string $op 期待する記号文字列
+     */
+    private function expect(string $op): void {
+        if ($this->token->kind !== TokenKind::RESERVED || $this->token->val !== $op) {
+            Compiler::errorAt($this->input, $this->token->pos, "'{$op}' がありません");
+        }
+        $this->token = $this->token->next;
+    }
+
+    /**
+     * 現在のトークンが数値であることを要求し、その数値 (int) を返してトークンを1つ進めます。
+     * 数値でない場合はエラーを出力してプログラムを終了します。
+     *
+     * @return int 取得した数値
+     */
+    private function expectNumber(): int {
+        if ($this->token->kind !== TokenKind::NUM) {
+            Compiler::errorAt($this->input, $this->token->pos, "数値を指定してください");
+        }
+        $val = $this->token->intVal;
+        $this->token = $this->token->next;
+        return $val;
+    }
+}

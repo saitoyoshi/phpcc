@@ -7,14 +7,13 @@ namespace Compiler;
  * 
  * 入力された C言語サブセットのソースコード文字列を解析し、
  * トークン（Token）の単方向連結リストに分割（トークナイズ / 字句解析）するクラスです。
- * 各トークンにソースコード上の位置情報 ($pos) を記録します。
  */
 class Tokenizer {
 
     /**
      * ソースコード文字列を受け取り、トークンの連結リストを生成して先頭トークンを返します。
      *
-     * @param string $input 入力文字列 (例: " 5 + 20 - 4 ")
+     * @param string $input 入力文字列 (例: "(1 + 2) * 3")
      * @return Token 生成されたトークン連結リストの先頭トークン
      */
     public function tokenize(string $input): Token {
@@ -34,8 +33,8 @@ class Tokenizer {
                 continue;
             }
 
-            // 2. '+' または '-' 記号の処理
-            if ($char === '+' || $char === '-') {
+            // 2. 記号 (+, -, *, /, (, )) の処理
+            if (in_array($char, ['+', '-', '*', '/', '(', ')'], true)) {
                 $token = new Token(TokenKind::RESERVED, $char, $p);
                 $cur->next = $token;
                 $cur = $token;
@@ -56,7 +55,7 @@ class Tokenizer {
                 continue;
             }
 
-            // 4. 解析できない未知の文字が現れた場合は、正確な位置を指し示してエラーを出力します
+            // 4. 解析できない文字が現れた場合はエラーを出力します
             Compiler::errorAt($input, $p, "トークナイズできません");
         }
 
