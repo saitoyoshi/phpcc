@@ -43,8 +43,8 @@ class Tokenizer {
                 continue;
             }
 
-            // 3. 1文字の記号 (+, -, *, /, (, ), <, >) の処理
-            if (in_array($char, ['+', '-', '*', '/', '(', ')', '<', '>'], true)) {
+            // 3. 1文字の記号 (+, -, *, /, (, ), <, >, ;) の処理
+            if (in_array($char, ['+', '-', '*', '/', '(', ')', '<', '>', ';'], true)) {
                 $token = new Token(TokenKind::RESERVED, $char, $p);
                 $cur->next = $token;
                 $cur = $token;
@@ -52,7 +52,7 @@ class Tokenizer {
                 continue;
             }
 
-            // 3. 数値（連続する数字）の処理
+            // 4. 数値（連続する数字）の処理
             if (ctype_digit($char)) {
                 $start = $p;
                 while ($p < $len && ctype_digit($input[$p])) {
@@ -65,7 +65,7 @@ class Tokenizer {
                 continue;
             }
 
-            // 4. 解析できない文字が現れた場合はエラーを出力します
+            // 5. 解析できない文字が現れた場合はエラーを出力します
             Compiler::errorAt($input, $p, "トークナイズできません");
         }
 

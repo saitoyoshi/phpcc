@@ -9,6 +9,8 @@ namespace Compiler;
  * 抽象構文木（AST: Abstract Syntax Tree）を構築する構文解析器（パーサ）です。
  * 
  * 【文法規則 (EBNF)】
+ * program    = stmt*
+ * stmt       = expr ";"
  * expr       = equality
  * equality   = relational ("==" relational | "!=" relational)*
  * relational = add ("<" add | "<=" add | ">" add | ">=" add)*
@@ -23,23 +25,35 @@ class Parser {
     private Token $token;
 
     /**
-     * トークン連結リストを構文解析し、ASTのルートノードを返します。
+     * トークン連結リストを構文解析し、ASTノードの配列を返します。
+     * (program = stmt*)
      *
      * @param string $input ソースコード全体の文字列 (エラー表示用)
      * @param Token $token トークン連結リストの先頭ノード
-     * @return Node 構築された AST のルートノード
+     * @return array<Node> 構築された AST ノードの配列
      */
-    public function parse(string $input, Token $token): Node {
+    public function parse(string $input, Token $token): array {
         $this->input = $input;
         $this->token = $token;
 
-        $node = $this->expr();
-
-        // 式の解析後、トークンが EOF に達していなければ予期しない文字が存在するためエラーとします
-        if ($this->token->kind !== TokenKind::EOF) {
-            Compiler::errorAt($this->input, $this->token->pos, "余分な文字が存在します");
+        $code = [];
+        // EOFに達するまで複数の文 (stmt) を順に解析します
+        while ($this->token->kind !== TokenKind::EOF) {
+            $code[] = $this->stmt();
         }
 
+        return $code;
+    }
+
+    /**
+     * stmt = expr ";"
+     * 文（ステートメント）を解析します
+     *
+     * @return Node
+     */
+    private function stmt(): Node {
+        $node = $this->expr();
+        $this->expect(';');
         return $node;
     }
 

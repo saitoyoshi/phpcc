@@ -50,10 +50,10 @@ use Compiler\Compiler;
 // 3. コマンドライン引数のチェック
 // ============================================================================
 // $argc : 引数の個数（スクリプト名自身を含むため、引数が1つの場合 $argc は 2 になります）
-// $argv : 引数文字列の配列（$argv[0] は "phpcc.php"、$argv[1] は渡された数値）
+// $argv : 引数文字列の配列（$argv[0] は "phpcc.php"、$argv[1] は渡された C言語コード）
 if ($argc !== 2) {
-    fwrite(STDERR, "使い方: {$argv[0]} <数値>\n");
-    fwrite(STDERR, "例: {$argv[0]} 42\n");
+    fwrite(STDERR, "使い方: {$argv[0]} <コード>\n");
+    fwrite(STDERR, "例: {$argv[0]} \"1 + 2; 3 * 4;\"\n");
     exit(1);
 }
 

@@ -6,8 +6,8 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ8では、比較演算子 (==, !=, <, <=, >, >=) に対応し、
- * Tokenizer（字句解析）-> Parser（構文解析/AST生成）-> CodeGen（スタックマシンコード生成）の3段階パイプラインに進化しました。
+ * ステップ9では、セミコロンで区切られた複数の文（program = stmt*）に対応し、
+ * Tokenizer（字句解析）-> Parser（構文解析/AST生成）-> CodeGen（スタックマシンコード生成）の3段階パイプラインで複数文を処理します。
  */
 class Compiler {
 
@@ -40,7 +40,7 @@ class Compiler {
     /**
      * ソースコード文字列を受け取り、コンパイル（アセンブリコードの生成）を行います。
      *
-     * @param string $input 入力文字列 (例: "(1 + 2) * 3")
+     * @param string $input 入力文字列 (例: "1 + 2; 3 * 4;")
      * @return string 生成された Intel 構文の x86-64 アセンブリコード
      */
     public function compile(string $input): string {
@@ -48,11 +48,11 @@ class Compiler {
         $tokenizer = new Tokenizer();
         $token = $tokenizer->tokenize($input);
 
-        // 2. 構文解析 (Parser) : トークン連結リストから AST (抽象構文木) を構築します
+        // 2. 構文解析 (Parser) : トークン連結リストから AST (抽象構文木) の配列を構築します
         $parser = new Parser();
-        $node = $parser->parse($input, $token);
+        $code = $parser->parse($input, $token);
 
-        // 3. コード生成 (CodeGen) : AST から x86-64 アセンブリコードを生成します
+        // 3. コード生成 (CodeGen) : AST 配列から x86-64 アセンブリコードを生成します
         $asm = [];
 
         // Intel構文のアセンブラ指示子と main 関数の宣言を出力します
@@ -60,11 +60,15 @@ class Compiler {
         $asm[] = ".globl main";
         $asm[] = "main:";
 
-        // AST からスタックマシン命令群を生成します
-        $this->genCode($node, $asm);
+        // ASTの各文に対してスタックマシン命令群を生成します
+        foreach ($code as $node) {
+            $this->genCode($node, $asm);
+            // 式の評価結果がスタックのトップに残っているため、ポップしてスタックを清掃します。
+            // 最後の文の評価結果が RAX レジスタに残るため、それがプログラムの戻り値となります。
+            $asm[] = "  pop rax";
+        }
 
-        // スタックのトップにある計算結果を RAX レジスタに取り出してリターンします
-        $asm[] = "  pop rax";
+        // リターン命令を出力します
         $asm[] = "  ret";
 
         // GNUスタックが実行不可であることを指示するセクション（リンカ警告を防止）
