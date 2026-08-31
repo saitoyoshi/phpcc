@@ -10,7 +10,8 @@ namespace Compiler;
  * 
  * 【文法規則 (EBNF)】
  * expr    = mul ("+" mul | "-" mul)*
- * mul     = primary ("*" primary | "/" primary)*
+ * mul     = unary ("*" unary | "/" unary)*
+ * unary   = ("+" | "-")? unary | primary
  * primary = num | "(" expr ")"
  */
 class Parser {
@@ -60,23 +61,39 @@ class Parser {
     }
 
     /**
-     * mul = primary ("*" primary | "/" primary)*
-     * 乗算・除算を解析します（優先度: 高）
+     * mul = unary ("*" unary | "/" unary)*
+     * 乗算・除算を解析します（優先度: 中）
      *
      * @return Node
      */
     private function mul(): Node {
-        $node = $this->primary();
+        $node = $this->unary();
 
         while (true) {
             if ($this->consume('*')) {
-                $node = new Node(NodeKind::MUL, $node, $this->primary());
+                $node = new Node(NodeKind::MUL, $node, $this->unary());
             } elseif ($this->consume('/')) {
-                $node = new Node(NodeKind::DIV, $node, $this->primary());
+                $node = new Node(NodeKind::DIV, $node, $this->unary());
             } else {
                 return $node;
             }
         }
+    }
+
+    /**
+     * unary = ("+" | "-")? unary | primary
+     * 単項プラス・単項マイナスを解析します（優先度: 高）
+     *
+     * @return Node
+     */
+    private function unary(): Node {
+        if ($this->consume('+')) {
+            return $this->unary();
+        }
+        if ($this->consume('-')) {
+            return new Node(NodeKind::SUB, new Node(NodeKind::NUM, null, null, 0), $this->unary());
+        }
+        return $this->primary();
     }
 
     /**
