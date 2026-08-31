@@ -11,13 +11,14 @@ namespace Compiler;
  * 【文法規則 (EBNF)】
  * program    = stmt*
  * stmt       = expr ";"
- * expr       = equality
+ * expr       = assign
+ * assign     = equality ("=" assign)?
  * equality   = relational ("==" relational | "!=" relational)*
  * relational = add ("<" add | "<=" add | ">" add | ">=" add)*
  * add        = mul ("+" mul | "-" mul)*
  * mul        = unary ("*" unary | "/" unary)*
  * unary      = ("+" | "-")? unary | primary
- * primary    = num | "(" expr ")"
+ * primary    = num | ident | "(" expr ")"
  */
 class Parser {
 
@@ -58,13 +59,27 @@ class Parser {
     }
 
     /**
-     * expr = equality
+     * expr = assign
      * 式（最上位）を解析します
      *
      * @return Node
      */
     private function expr(): Node {
-        return $this->equality();
+        return $this->assign();
+    }
+
+    /**
+     * assign = equality ("=" assign)?
+     * 代入式を解析します (右結合)
+     *
+     * @return Node
+     */
+    private function assign(): Node {
+        $node = $this->equality();
+        if ($this->consume('=')) {
+            $node = new Node(NodeKind::ASSIGN, $node, $this->assign());
+        }
+        return $node;
     }
 
     /**
@@ -168,8 +183,8 @@ class Parser {
     }
 
     /**
-     * primary = num | "(" expr ")"
-     * 数値またはかっこで囲まれた式を解析します
+     * primary = num | ident | "(" expr ")"
+     * 数値、識別子（変数）、またはカッコで囲まれた式を解析します
      *
      * @return Node
      */
@@ -178,6 +193,16 @@ class Parser {
         if ($this->consume('(')) {
             $node = $this->expr();
             $this->expect(')');
+            return $node;
+        }
+
+        // 1文字のローカル変数（a〜z）の解析
+        if ($this->token->kind === TokenKind::IDENT) {
+            $varName = $this->token->val;
+            // 'a' は [rbp - 8], 'b' は [rbp - 16], ..., 'z' は [rbp - 208]
+            $offset = (ord($varName) - ord('a') + 1) * 8;
+            $node = new Node(NodeKind::LVAR, null, null, null, $offset);
+            $this->token = $this->token->next;
             return $node;
         }
 

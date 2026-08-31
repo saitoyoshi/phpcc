@@ -6,8 +6,8 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ9では、セミコロンで区切られた複数の文（program = stmt*）に対応し、
- * Tokenizer（字句解析）-> Parser（構文解析/AST生成）-> CodeGen（スタックマシンコード生成）の3段階パイプラインで複数文を処理します。
+ * ステップ10では、1文字のローカル変数（a〜z）および代入演算子 (=) に対応し、
+ * プロローグ・エピローグの構築とスタック上での変数領域確保を実装しました。
  */
 class Compiler {
 
@@ -40,7 +40,7 @@ class Compiler {
     /**
      * ソースコード文字列を受け取り、コンパイル（アセンブリコードの生成）を行います。
      *
-     * @param string $input 入力文字列 (例: "1 + 2; 3 * 4;")
+     * @param string $input 入力文字列 (例: "a = 3; b = 5 * 6; a + b;")
      * @return string 生成された Intel 構文の x86-64 アセンブリコード
      */
     public function compile(string $input): string {
@@ -60,6 +60,11 @@ class Compiler {
         $asm[] = ".globl main";
         $asm[] = "main:";
 
+        // プロローグ: スタックフレームを構築し、ローカル変数用の領域 (26個 * 8バイト = 208バイト) を確保します
+        $asm[] = "  push rbp";
+        $asm[] = "  mov rbp, rsp";
+        $asm[] = "  sub rsp, 208";
+
         // ASTの各文に対してスタックマシン命令群を生成します
         foreach ($code as $node) {
             $this->genCode($node, $asm);
@@ -68,7 +73,9 @@ class Compiler {
             $asm[] = "  pop rax";
         }
 
-        // リターン命令を出力します
+        // エピローグ: スタックフレームを破棄して復帰します
+        $asm[] = "  mov rsp, rbp";
+        $asm[] = "  pop rbp";
         $asm[] = "  ret";
 
         // GNUスタックが実行不可であることを指示するセクション（リンカ警告を防止）
@@ -76,6 +83,24 @@ class Compiler {
 
         // 配列の要素を改行コード ("\n") で連結して1つの文字列にします
         return implode("\n", $asm) . "\n";
+    }
+
+    /**
+     * ローカル変数のメモリ番地 (アドレス) を計算してスタックに push します。
+     * ノードが変数 (LVAR) でない場合は構文エラーとなります。
+     *
+     * @param Node $node 対象のASTノード
+     * @param array &$asm 生成されるアセンブリコード行の配列
+     */
+    private function genLval(Node $node, array &$asm): void {
+        if ($node->kind !== NodeKind::LVAR) {
+            self::error("代入の左辺値が変数ではありません");
+        }
+
+        // ベースポインタ (rbp) から変数のオフセットを引いてアドレスを計算し、スタックに push します
+        $asm[] = "  mov rax, rbp";
+        $asm[] = "  sub rax, {$node->offset}";
+        $asm[] = "  push rax";
     }
 
     /**
@@ -88,6 +113,27 @@ class Compiler {
         // 数値ノードの場合は、その数値をスタックに push して終了します
         if ($node->kind === NodeKind::NUM) {
             $asm[] = "  push {$node->val}";
+            return;
+        }
+
+        // ローカル変数参照ノードの場合は、変数のアドレスから値をロードしてスタックに push します
+        if ($node->kind === NodeKind::LVAR) {
+            $this->genLval($node, $asm);
+            $asm[] = "  pop rax";
+            $asm[] = "  mov rax, [rax]";
+            $asm[] = "  push rax";
+            return;
+        }
+
+        // 代入ノード (=) の場合は、左辺のアドレスに右辺の評価結果をストアします
+        if ($node->kind === NodeKind::ASSIGN) {
+            $this->genLval($node->lhs, $asm);
+            $this->genCode($node->rhs, $asm);
+
+            $asm[] = "  pop rdi"; // 右辺の評価結果
+            $asm[] = "  pop rax"; // 左辺のアドレス
+            $asm[] = "  mov [rax], rdi"; // メモリに値を書き込み
+            $asm[] = "  push rdi"; // 代入式自体の評価値として右辺の値を push します
             return;
         }
 

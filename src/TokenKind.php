@@ -10,6 +10,7 @@ namespace Compiler;
  */
 enum TokenKind: string {
     case RESERVED = 'RESERVED'; // 記号 (+ や - など)
+    case IDENT    = 'IDENT';    // 識別子 (変数名 a〜z など)
     case NUM      = 'NUM';      // 整数値
     case EOF      = 'EOF';      // 入力の終端 (End of File)
 }

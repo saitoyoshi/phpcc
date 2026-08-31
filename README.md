@@ -31,7 +31,7 @@ C言語のソースコード（または数式・文）を入力として取り�
 - [x] **7. 単項のプラスとマイナスを追加** (完了)
 - [x] **8. ==、!=、<=、>= 演算子を追加** (完了)
 - [x] **9. セミコロンで区切られた複数の文に対応** (完了)
-- [ ] **10. 1文字のローカル変数に対応**
+- [x] **10. 1文字のローカル変数に対応** (完了)
 - [ ] **11. 複数文字のローカル変数に対応**
 - [ ] **12. "return" 文を追加**
 - [ ] **13. { ... } （ブロック文）を追加**
@@ -56,7 +56,7 @@ C言語のソースコード（または数式・文）を入力として取り�
 ### 1. アセンブリの生成
 
 ```bash
-php phpcc.php "1 + 2; 3 * 4;"
+php phpcc.php "a = 3; b = 5; a + b;"
 ```
 
 実行結果（標準出力）：
@@ -64,20 +64,46 @@ php phpcc.php "1 + 2; 3 * 4;"
 .intel_syntax noprefix
 .globl main
 main:
-  push 1
-  push 2
+  push rbp
+  mov rbp, rsp
+  sub rsp, 208
+  mov rax, rbp
+  sub rax, 8
+  push rax
+  push 3
+  pop rdi
+  pop rax
+  mov [rax], rdi
+  push rdi
+  pop rax
+  mov rax, rbp
+  sub rax, 16
+  push rax
+  push 5
+  pop rdi
+  pop rax
+  mov [rax], rdi
+  push rdi
+  pop rax
+  mov rax, rbp
+  sub rax, 8
+  push rax
+  pop rax
+  mov rax, [rax]
+  push rax
+  mov rax, rbp
+  sub rax, 16
+  push rax
+  pop rax
+  mov rax, [rax]
+  push rax
   pop rdi
   pop rax
   add rax, rdi
   push rax
   pop rax
-  push 3
-  push 4
-  pop rdi
-  pop rax
-  imul rax, rdi
-  push rax
-  pop rax
+  mov rsp, rbp
+  pop rbp
   ret
 .section .note.GNU-stack,"",@progbits
 ```
@@ -86,7 +112,7 @@ main:
 
 ```bash
 # アセンブリを tmp.s ファイルに出力
-php phpcc.php "1 + 2; 3 * 4;" > tmp.s
+php phpcc.php "a = 3; b = 5; a + b;" > tmp.s
 
 # gcc でアセンブル・リンク
 gcc -static -o tmp tmp.s
@@ -94,7 +120,7 @@ gcc -static -o tmp tmp.s
 # 実行
 ./tmp
 
-# 終了コードの確認 (最後の文の計算結果 12 が表示される)
+# 終了コードの確認 (a + b の計算結果 8 が表示される)
 echo $?
 ```
 
