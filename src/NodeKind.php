@@ -12,5 +12,9 @@ enum NodeKind: string {
     case SUB = 'SUB'; // - (減算)
     case MUL = 'MUL'; // * (乗算)
     case DIV = 'DIV'; // / (除算)
+    case EQ  = 'EQ';  // == (等価)
+    case NE  = 'NE';  // != (不等価)
+    case LT  = 'LT';  // < (小なり)
+    case LE  = 'LE';  // <= (小なりイコール)
     case NUM = 'NUM'; // 整数値
 }

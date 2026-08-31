@@ -9,10 +9,13 @@ namespace Compiler;
  * 抽象構文木（AST: Abstract Syntax Tree）を構築する構文解析器（パーサ）です。
  * 
  * 【文法規則 (EBNF)】
- * expr    = mul ("+" mul | "-" mul)*
- * mul     = unary ("*" unary | "/" unary)*
- * unary   = ("+" | "-")? unary | primary
- * primary = num | "(" expr ")"
+ * expr       = equality
+ * equality   = relational ("==" relational | "!=" relational)*
+ * relational = add ("<" add | "<=" add | ">" add | ">=" add)*
+ * add        = mul ("+" mul | "-" mul)*
+ * mul        = unary ("*" unary | "/" unary)*
+ * unary      = ("+" | "-")? unary | primary
+ * primary    = num | "(" expr ")"
  */
 class Parser {
 
@@ -41,12 +44,66 @@ class Parser {
     }
 
     /**
-     * expr = mul ("+" mul | "-" mul)*
-     * 加算・減算を解析します（優先度: 低）
+     * expr = equality
+     * 式（最上位）を解析します
      *
      * @return Node
      */
     private function expr(): Node {
+        return $this->equality();
+    }
+
+    /**
+     * equality = relational ("==" relational | "!=" relational)*
+     * 等式演算子 (==, !=) を解析します（優先度: 低）
+     *
+     * @return Node
+     */
+    private function equality(): Node {
+        $node = $this->relational();
+
+        while (true) {
+            if ($this->consume('==')) {
+                $node = new Node(NodeKind::EQ, $node, $this->relational());
+            } elseif ($this->consume('!=')) {
+                $node = new Node(NodeKind::NE, $node, $this->relational());
+            } else {
+                return $node;
+            }
+        }
+    }
+
+    /**
+     * relational = add ("<" add | "<=" add | ">" add | ">=" add)*
+     * 比較演算子 (<, <=, >, >=) を解析します（優先度: やや低）
+     *
+     * @return Node
+     */
+    private function relational(): Node {
+        $node = $this->add();
+
+        while (true) {
+            if ($this->consume('<')) {
+                $node = new Node(NodeKind::LT, $node, $this->add());
+            } elseif ($this->consume('<=')) {
+                $node = new Node(NodeKind::LE, $node, $this->add());
+            } elseif ($this->consume('>')) {
+                $node = new Node(NodeKind::LT, $this->add(), $node);
+            } elseif ($this->consume('>=')) {
+                $node = new Node(NodeKind::LE, $this->add(), $node);
+            } else {
+                return $node;
+            }
+        }
+    }
+
+    /**
+     * add = mul ("+" mul | "-" mul)*
+     * 加算・減算を解析します（優先度: 中）
+     *
+     * @return Node
+     */
+    private function add(): Node {
         $node = $this->mul();
 
         while (true) {

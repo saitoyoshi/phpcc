@@ -6,7 +6,7 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ7では、単項プラス (+) および単項マイナス (-) に対応し、
+ * ステップ8では、比較演算子 (==, !=, <, <=, >, >=) に対応し、
  * Tokenizer（字句解析）-> Parser（構文解析/AST生成）-> CodeGen（スタックマシンコード生成）の3段階パイプラインに進化しました。
  */
 class Compiler {
@@ -112,6 +112,26 @@ class Compiler {
                 // idiv rdi は (RDX:RAX / RDI) を計算し、商を RAX に、余りを RDX に格納します
                 $asm[] = "  cqo";
                 $asm[] = "  idiv rdi";
+                break;
+            case NodeKind::EQ:
+                $asm[] = "  cmp rax, rdi";
+                $asm[] = "  sete al";
+                $asm[] = "  movzb rax, al";
+                break;
+            case NodeKind::NE:
+                $asm[] = "  cmp rax, rdi";
+                $asm[] = "  setne al";
+                $asm[] = "  movzb rax, al";
+                break;
+            case NodeKind::LT:
+                $asm[] = "  cmp rax, rdi";
+                $asm[] = "  setl al";
+                $asm[] = "  movzb rax, al";
+                break;
+            case NodeKind::LE:
+                $asm[] = "  cmp rax, rdi";
+                $asm[] = "  setle al";
+                $asm[] = "  movzb rax, al";
                 break;
         }
 
