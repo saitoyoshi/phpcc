@@ -32,7 +32,7 @@ C言語のソースコード（または数式・文）を入力として取り�
 - [x] **8. ==、!=、<=、>= 演算子を追加** (完了)
 - [x] **9. セミコロンで区切られた複数の文に対応** (完了)
 - [x] **10. 1文字のローカル変数に対応** (完了)
-- [ ] **11. 複数文字のローカル変数に対応**
+- [x] **11. 複数文字のローカル変数に対応** (完了)
 - [ ] **12. "return" 文を追加**
 - [ ] **13. { ... } （ブロック文）を追加**
 - [ ] **14. 空文を追加**
@@ -56,7 +56,7 @@ C言語のソースコード（または数式・文）を入力として取り�
 ### 1. アセンブリの生成
 
 ```bash
-php phpcc.php "a = 3; b = 5; a + b;"
+php phpcc.php "foo = 3; bar = 5; foo + bar;"
 ```
 
 実行結果（標準出力）：
@@ -66,7 +66,7 @@ php phpcc.php "a = 3; b = 5; a + b;"
 main:
   push rbp
   mov rbp, rsp
-  sub rsp, 208
+  sub rsp, 16
   mov rax, rbp
   sub rax, 8
   push rax
@@ -112,7 +112,7 @@ main:
 
 ```bash
 # アセンブリを tmp.s ファイルに出力
-php phpcc.php "a = 3; b = 5; a + b;" > tmp.s
+php phpcc.php "foo = 3; bar = 5; foo + bar;" > tmp.s
 
 # gcc でアセンブル・リンク
 gcc -static -o tmp tmp.s

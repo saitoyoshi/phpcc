@@ -95,4 +95,11 @@ assert 8 "a=3; z=5; a+z;"
 assert 6 "a=b=3; a+b;"
 assert 5 "a=3; b=5*6-8; a=f=2; a+b-19;"
 
+# --- ステップ11 のテストケース ---
+assert 3 "foo=3; foo;"
+assert 8 "foo1=3; bar2=5; foo1+bar2;"
+assert 6 "foo=bar=3; foo+bar;"
+assert 5 "foo=3; bar=5*6-8; foo=baz=2; foo+bar-19;"
+assert 10 "return_val=10; return_val;"
+
 echo "OK"

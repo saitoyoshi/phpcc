@@ -25,6 +25,9 @@ class Parser {
     private string $input = '';
     private Token $token;
 
+    /** @var array<string, LVar> 登録されたローカル変数のマップ ($name => LVar) */
+    private array $locals = [];
+
     /**
      * トークン連結リストを構文解析し、ASTノードの配列を返します。
      * (program = stmt*)
@@ -36,6 +39,7 @@ class Parser {
     public function parse(string $input, Token $token): array {
         $this->input = $input;
         $this->token = $token;
+        $this->locals = [];
 
         $code = [];
         // EOFに達するまで複数の文 (stmt) を順に解析します
@@ -44,6 +48,45 @@ class Parser {
         }
 
         return $code;
+    }
+
+    /**
+     * 解析中に登録されたローカル変数のリストを返します。
+     *
+     * @return array<string, LVar>
+     */
+    public function getLocals(): array {
+        return $this->locals;
+    }
+
+    /**
+     * 名前からローカル変数を検索します。存在しない場合は null を返します。
+     *
+     * @param string $name 変数名
+     * @return LVar|null
+     */
+    private function findLVar(string $name): ?LVar {
+        return $this->locals[$name] ?? null;
+    }
+
+    /**
+     * 新しいローカル変数を登録、または既存のローカル変数を取得します。
+     * オフセットは既存の変数の個数に基づいて自動的に計算されます (8, 16, 24...)。
+     *
+     * @param string $name 変数名
+     * @return LVar
+     */
+    private function registerLVar(string $name): LVar {
+        $lvar = $this->findLVar($name);
+        if ($lvar !== null) {
+            return $lvar;
+        }
+
+        // 新しいローカル変数のオフセットを計算 (8, 16, 24...)
+        $offset = (count($this->locals) + 1) * 8;
+        $lvar = new LVar($name, $offset);
+        $this->locals[$name] = $lvar;
+        return $lvar;
     }
 
     /**
@@ -196,12 +239,11 @@ class Parser {
             return $node;
         }
 
-        // 1文字のローカル変数（a〜z）の解析
+        // ローカル変数（識別子）の解析
         if ($this->token->kind === TokenKind::IDENT) {
             $varName = $this->token->val;
-            // 'a' は [rbp - 8], 'b' は [rbp - 16], ..., 'z' は [rbp - 208]
-            $offset = (ord($varName) - ord('a') + 1) * 8;
-            $node = new Node(NodeKind::LVAR, null, null, null, $offset);
+            $lvar = $this->registerLVar($varName);
+            $node = new Node(NodeKind::LVAR, null, null, null, $lvar->offset);
             $this->token = $this->token->next;
             return $node;
         }

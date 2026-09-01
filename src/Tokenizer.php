@@ -52,12 +52,17 @@ class Tokenizer {
                 continue;
             }
 
-            // 4. 1文字のローカル変数 (a〜z) の処理
-            if (ctype_lower($char)) {
-                $token = new Token(TokenKind::IDENT, $char, $p);
+            // 4. 識別子（ローカル変数名など）の処理
+            // アルファベットまたはアンダースコアで始まり、アルファベット・数字・アンダースコアが続く文字列
+            if (ctype_alpha($char) || $char === '_') {
+                $start = $p;
+                while ($p < $len && (ctype_alnum($input[$p]) || $input[$p] === '_')) {
+                    $p++;
+                }
+                $identStr = substr($input, $start, $p - $start);
+                $token = new Token(TokenKind::IDENT, $identStr, $start);
                 $cur->next = $token;
                 $cur = $token;
-                $p++;
                 continue;
             }
 
