@@ -10,7 +10,7 @@ namespace Compiler;
  * 
  * 【文法規則 (EBNF)】
  * program    = stmt*
- * stmt       = "return" expr ";" | expr ";"
+ * stmt       = "return" expr ";" | "{" stmt* "}" | expr ";"
  * expr       = assign
  * assign     = equality ("=" assign)?
  * equality   = relational ("==" relational | "!=" relational)*
@@ -90,18 +90,32 @@ class Parser {
     }
 
     /**
-     * stmt = "return" expr ";" | expr ";"
+     * stmt = "return" expr ";" | "{" stmt* "}" | expr ";"
      * 文（ステートメント）を解析します
      *
      * @return Node
      */
     private function stmt(): Node {
+        // "return" 文の解析
         if ($this->consume('return')) {
             $node = new Node(NodeKind::RETURN, $this->expr());
             $this->expect(';');
             return $node;
         }
 
+        // "{" stmt* "}" ブロック文（複文）の解析
+        if ($this->consume('{')) {
+            $body = [];
+            while (!$this->consume('}')) {
+                if ($this->token->kind === TokenKind::EOF) {
+                    Compiler::errorAt($this->input, $this->token->pos, "'}' がありません");
+                }
+                $body[] = $this->stmt();
+            }
+            return new Node(kind: NodeKind::BLOCK, body: $body);
+        }
+
+        // 式文 (expr ";") の解析
         $node = $this->expr();
         $this->expect(';');
         return $node;

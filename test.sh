@@ -109,4 +109,18 @@ assert 3 "a=3; return a;"
 assert 8 "a=3; b=5; return a+b;"
 assert 3 "a=3; return a; a=4;"
 
+# --- ステップ13 のテストケース ({ ... } ブロック文) ---
+assert 3 "{ 1; 2; return 3; }"
+assert 3 "{ 1; 2; 3; }"
+assert 8 "{ a=3; b=5; return a+b; }"
+assert 8 "{ a=3; b=5; a+b; }"
+assert 5 "{ a=3; { b=2; a=a+b; } return a; }"
+assert 5 "{ a=3; { b=2; a=a+b; } a; }"
+assert 10 "{ 1; { 2; { 3; { return 10; } } } }"
+assert 10 "{ 1; { 2; { 3; 10; } } }"
+assert 3 "{} 3;"
+assert 3 "3; {}"
+assert 7 "{ a=3; } { b=4; } a+b;"
+assert 10 "{ a=1; { a=2; { a=10; } } } a;"
+
 echo "OK"

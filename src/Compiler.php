@@ -6,7 +6,7 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ12では、"return" 文（関数の即時脱出および評価値の返却）に対応しました。
+ * ステップ13では、複数の文をまとめる "{ ... }"（ブロック文 / 複文）に対応しました。
  */
 class Compiler {
 
@@ -72,10 +72,7 @@ class Compiler {
 
         // ASTの各文に対してスタックマシン命令群を生成します
         foreach ($code as $node) {
-            $this->genCode($node, $asm);
-            // 式の評価結果がスタックのトップに残っているため、ポップしてスタックを清掃します。
-            // 最後の文の評価結果が RAX レジスタに残るため、それがプログラムの戻り値となります。
-            $asm[] = "  pop rax";
+            $this->genStmt($node, $asm);
         }
 
         // エピローグ: スタックフレームを破棄して復帰します
@@ -109,12 +106,46 @@ class Compiler {
     }
 
     /**
-     * AST (抽象構文木) ノードから x86-64 アセンブリコードを再帰的に生成します（スタックマシン方式）
+     * 文（Statement）の AST ノードから x86-64 アセンブリコードを生成します。
+     * 文を実行した後は、スタックが清掃され（不変条件: スタックポインタは文の前後で同じ）、
+     * 最後に評価された式の値が RAX レジスタに残ります。
      *
      * @param Node $node 対象のASTノード
      * @param array &$asm 生成されるアセンブリコード行の配列
      */
-    private function genCode(Node $node, array &$asm): void {
+    private function genStmt(Node $node, array &$asm): void {
+        // 1. ブロック文 ({ ... }) の場合: 内部の各文を順番に生成します
+        if ($node->kind === NodeKind::BLOCK) {
+            foreach ($node->body as $stmt) {
+                $this->genStmt($stmt, $asm);
+            }
+            return;
+        }
+
+        // 2. return 文の場合: 式の計算結果を RAX にセットして関数から脱出 (ret) します
+        if ($node->kind === NodeKind::RETURN) {
+            $this->genExpr($node->lhs, $asm);
+            $asm[] = "  pop rax";
+            $asm[] = "  mov rsp, rbp";
+            $asm[] = "  pop rbp";
+            $asm[] = "  ret";
+            return;
+        }
+
+        // 3. 式文 (expr ;) の場合:
+        // 式を評価して結果をスタックに積み、pop rax でスタックを清掃して RAX に残します
+        $this->genExpr($node, $asm);
+        $asm[] = "  pop rax";
+    }
+
+    /**
+     * 式（Expression）の AST ノードから x86-64 アセンブリコードを再帰的に生成します（スタックマシン方式）。
+     * 式の計算結果はスタックのトップに push されます。
+     *
+     * @param Node $node 対象のASTノード
+     * @param array &$asm 生成されるアセンブリコード行の配列
+     */
+    private function genExpr(Node $node, array &$asm): void {
         // 数値ノードの場合は、その数値をスタックに push して終了します
         if ($node->kind === NodeKind::NUM) {
             $asm[] = "  push {$node->val}";
@@ -133,7 +164,7 @@ class Compiler {
         // 代入ノード (=) の場合は、左辺のアドレスに右辺の評価結果をストアします
         if ($node->kind === NodeKind::ASSIGN) {
             $this->genLval($node->lhs, $asm);
-            $this->genCode($node->rhs, $asm);
+            $this->genExpr($node->rhs, $asm);
 
             $asm[] = "  pop rdi"; // 右辺の評価結果
             $asm[] = "  pop rax"; // 左辺のアドレス
@@ -142,20 +173,10 @@ class Compiler {
             return;
         }
 
-        // return 文ノードの場合は、式の計算結果を RAX にセットして関数から脱出 (ret) します
-        if ($node->kind === NodeKind::RETURN) {
-            $this->genCode($node->lhs, $asm);
-            $asm[] = "  pop rax";
-            $asm[] = "  mov rsp, rbp";
-            $asm[] = "  pop rbp";
-            $asm[] = "  ret";
-            return;
-        }
-
         // 二項演算ノードの場合、まず左右の子ノードのコードを再帰的に生成します
         // （計算結果がそれぞれスタックに push されます）
-        $this->genCode($node->lhs, $asm);
-        $this->genCode($node->rhs, $asm);
+        $this->genExpr($node->lhs, $asm);
+        $this->genExpr($node->rhs, $asm);
 
         // スタックから右辺と左辺の計算結果をレジスタに取り出します
         $asm[] = "  pop rdi"; // 右辺の計算結果
@@ -198,6 +219,8 @@ class Compiler {
                 $asm[] = "  setle al";
                 $asm[] = "  movzb rax, al";
                 break;
+            default:
+                self::error("未対応の式ノードです: {$node->kind->value}");
         }
 
         // 計算結果 (RAX) をスタックに push して戻します

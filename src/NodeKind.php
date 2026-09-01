@@ -20,4 +20,5 @@ enum NodeKind: string {
     case LVAR   = 'LVAR';   // ローカル変数
     case NUM    = 'NUM';    // 整数値
     case RETURN = 'RETURN'; // return 文
+    case BLOCK  = 'BLOCK';  // { ... } ブロック文 (複文)
 }
