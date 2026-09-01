@@ -10,7 +10,7 @@ namespace Compiler;
  * 
  * 【文法規則 (EBNF)】
  * program    = stmt*
- * stmt       = expr ";"
+ * stmt       = "return" expr ";" | expr ";"
  * expr       = assign
  * assign     = equality ("=" assign)?
  * equality   = relational ("==" relational | "!=" relational)*
@@ -90,12 +90,18 @@ class Parser {
     }
 
     /**
-     * stmt = expr ";"
+     * stmt = "return" expr ";" | expr ";"
      * 文（ステートメント）を解析します
      *
      * @return Node
      */
     private function stmt(): Node {
+        if ($this->consume('return')) {
+            $node = new Node(NodeKind::RETURN, $this->expr());
+            $this->expect(';');
+            return $node;
+        }
+
         $node = $this->expr();
         $this->expect(';');
         return $node;

@@ -6,7 +6,7 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ11では、複数文字のローカル変数（foo, bar など）および動的なスタック領域計算（16バイトアライメント）に対応しました。
+ * ステップ12では、"return" 文（関数の即時脱出および評価値の返却）に対応しました。
  */
 class Compiler {
 
@@ -139,6 +139,16 @@ class Compiler {
             $asm[] = "  pop rax"; // 左辺のアドレス
             $asm[] = "  mov [rax], rdi"; // メモリに値を書き込み
             $asm[] = "  push rdi"; // 代入式自体の評価値として右辺の値を push します
+            return;
+        }
+
+        // return 文ノードの場合は、式の計算結果を RAX にセットして関数から脱出 (ret) します
+        if ($node->kind === NodeKind::RETURN) {
+            $this->genCode($node->lhs, $asm);
+            $asm[] = "  pop rax";
+            $asm[] = "  mov rsp, rbp";
+            $asm[] = "  pop rbp";
+            $asm[] = "  ret";
             return;
         }
 
