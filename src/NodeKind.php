@@ -19,6 +19,7 @@ enum NodeKind: string {
     case ASSIGN = 'ASSIGN'; // = (代入)
     case LVAR   = 'LVAR';   // ローカル変数
     case NUM    = 'NUM';    // 整数値
-    case RETURN = 'RETURN'; // return 文
-    case BLOCK  = 'BLOCK';  // { ... } ブロック文 (複文)
+    case RETURN    = 'RETURN';    // return 文
+    case BLOCK     = 'BLOCK';     // { ... } ブロック文 (複文)
+    case NULL_STMT = 'NULL_STMT'; // 空文 (;)
 }
