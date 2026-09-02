@@ -52,7 +52,7 @@ class Tokenizer {
                 continue;
             }
 
-            // 4. 識別子およびキーワード ("return" など) の処理
+            // 4. 識別子およびキーワード ("return", "if", "else" など) の処理
             // アルファベットまたはアンダースコアで始まり、アルファベット・数字・アンダースコアが続く文字列
             if (ctype_alpha($char) || $char === '_') {
                 $start = $p;
@@ -61,9 +61,9 @@ class Tokenizer {
                 }
                 $str = substr($input, $start, $p - $start);
                 
-                // "return" キーワードの場合は RESERVED トークンとして扱います
-                if ($str === 'return') {
-                    $token = new Token(TokenKind::RESERVED, 'return', $start);
+                // キーワードの場合は RESERVED トークンとして扱います
+                if (in_array($str, ['return', 'if', 'else'], true)) {
+                    $token = new Token(TokenKind::RESERVED, $str, $start);
                 } else {
                     $token = new Token(TokenKind::IDENT, $str, $start);
                 }

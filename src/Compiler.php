@@ -6,9 +6,12 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ14では、"{ ... }"（ブロック文）および ";"（空文）に対応しました。
+ * ステップ15では、"if" 文および "else" 節に対応しました。
  */
 class Compiler {
+
+    /** @var int ユニークなジャンプラベル用の連番カウンタ */
+    private int $labelSeq = 0;
 
     /**
      * エラーメッセージを標準エラー出力(STDERR)に出力してプログラムを異常終了させるヘルパー関数
@@ -43,6 +46,8 @@ class Compiler {
      * @return string 生成された Intel 構文の x86-64 アセンブリコード
      */
     public function compile(string $input): string {
+        $this->labelSeq = 0;
+
         // 1. 字句解析 (Tokenizer) : 文字列をトークン連結リストに分割します
         $tokenizer = new Tokenizer();
         $token = $tokenizer->tokenize($input);
@@ -132,12 +137,33 @@ class Compiler {
             return;
         }
 
-        // 3. 空文 (;) の場合: 何も実行せず通過します
+        // 3. if 文の場合: 条件式を評価し、ジャンプ命令により分岐します
+        if ($node->kind === NodeKind::IF) {
+            $seq = $this->labelSeq++;
+            $this->genExpr($node->cond, $asm);
+            $asm[] = "  pop rax";
+            $asm[] = "  cmp rax, 0";
+            if ($node->els !== null) {
+                $asm[] = "  je .Lelse{$seq}";
+                $this->genStmt($node->then, $asm);
+                $asm[] = "  jmp .Lend{$seq}";
+                $asm[] = ".Lelse{$seq}:";
+                $this->genStmt($node->els, $asm);
+                $asm[] = ".Lend{$seq}:";
+            } else {
+                $asm[] = "  je .Lend{$seq}";
+                $this->genStmt($node->then, $asm);
+                $asm[] = ".Lend{$seq}:";
+            }
+            return;
+        }
+
+        // 4. 空文 (;) の場合: 何も実行せず通過します
         if ($node->kind === NodeKind::NULL_STMT) {
             return;
         }
 
-        // 4. 式文 (expr ;) の場合:
+        // 5. 式文 (expr ;) の場合:
         // 式を評価して結果をスタックに積み、pop rax でスタックを清掃して RAX に残します
         $this->genExpr($node, $asm);
         $asm[] = "  pop rax";

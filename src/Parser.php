@@ -10,7 +10,11 @@ namespace Compiler;
  * 
  * 【文法規則 (EBNF)】
  * program    = stmt*
- * stmt       = "return" expr ";" | "{" stmt* "}" | ";" | expr ";"
+ * stmt       = "return" expr ";"
+ *            | "if" "(" expr ")" stmt ("else" stmt)?
+ *            | "{" stmt* "}"
+ *            | ";"
+ *            | expr ";"
  * expr       = assign
  * assign     = equality ("=" assign)?
  * equality   = relational ("==" relational | "!=" relational)*
@@ -90,7 +94,11 @@ class Parser {
     }
 
     /**
-     * stmt = "return" expr ";" | "{" stmt* "}" | ";" | expr ";"
+     * stmt = "return" expr ";"
+     *      | "if" "(" expr ")" stmt ("else" stmt)?
+     *      | "{" stmt* "}"
+     *      | ";"
+     *      | expr ";"
      * 文（ステートメント）を解析します
      *
      * @return Node
@@ -101,6 +109,24 @@ class Parser {
             $node = new Node(NodeKind::RETURN, $this->expr());
             $this->expect(';');
             return $node;
+        }
+
+        // "if" 文の解析
+        if ($this->consume('if')) {
+            $this->expect('(');
+            $cond = $this->expr();
+            $this->expect(')');
+            $then = $this->stmt();
+            $els = null;
+            if ($this->consume('else')) {
+                $els = $this->stmt();
+            }
+            return new Node(
+                kind: NodeKind::IF,
+                cond: $cond,
+                then: $then,
+                els: $els
+            );
         }
 
         // "{" stmt* "}" ブロック文（複文）の解析

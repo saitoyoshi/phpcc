@@ -22,4 +22,5 @@ enum NodeKind: string {
     case RETURN    = 'RETURN';    // return 文
     case BLOCK     = 'BLOCK';     // { ... } ブロック文 (複文)
     case NULL_STMT = 'NULL_STMT'; // 空文 (;)
+    case IF        = 'IF';        // if 文
 }

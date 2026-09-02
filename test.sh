@@ -125,4 +125,18 @@ assert 5 "a=3; ; b=2; ; return a+b;"
 assert 3 "a=3; ; ; a;"
 assert 10 "; 10;"
 
+# --- ステップ15 のテストケース (if 文) ---
+assert 3 "if (0) return 2; return 3;"
+assert 3 "if (1-1) return 2; return 3;"
+assert 2 "if (1) return 2; return 3;"
+assert 2 "if (2*3) return 2; return 3;"
+assert 3 "if (0) return 2; else return 3;"
+assert 2 "if (1) return 2; else return 3;"
+assert 4 "if (0) { 1; 2; return 3; } else { return 4; }"
+assert 3 "if (1) { 1; 2; return 3; } else { return 4; }"
+assert 2 "a=1; if (a==1) a=2; else a=3; return a;"
+assert 3 "a=2; if (a==1) a=2; else a=3; return a;"
+assert 3 "if (1) if (0) return 2; else return 3; else return 4;"
+assert 4 "if (0) if (0) return 2; else return 3; else return 4;"
+
 echo "OK"
