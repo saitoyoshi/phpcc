@@ -23,4 +23,5 @@ enum NodeKind: string {
     case BLOCK     = 'BLOCK';     // { ... } ブロック文 (複文)
     case NULL_STMT = 'NULL_STMT'; // 空文 (;)
     case IF        = 'IF';        // if 文
+    case FOR       = 'FOR';       // for 文
 }

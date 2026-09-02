@@ -12,6 +12,7 @@ namespace Compiler;
  * program    = stmt*
  * stmt       = "return" expr ";"
  *            | "if" "(" expr ")" stmt ("else" stmt)?
+ *            | "for" "(" expr? ";" expr? ";" expr? ")" stmt
  *            | "{" stmt* "}"
  *            | ";"
  *            | expr ";"
@@ -96,6 +97,7 @@ class Parser {
     /**
      * stmt = "return" expr ";"
      *      | "if" "(" expr ")" stmt ("else" stmt)?
+     *      | "for" "(" expr? ";" expr? ";" expr? ")" stmt
      *      | "{" stmt* "}"
      *      | ";"
      *      | expr ";"
@@ -126,6 +128,34 @@ class Parser {
                 cond: $cond,
                 then: $then,
                 els: $els
+            );
+        }
+
+        // "for" 文の解析
+        if ($this->consume('for')) {
+            $this->expect('(');
+            $init = null;
+            if (!$this->consume(';')) {
+                $init = $this->expr();
+                $this->expect(';');
+            }
+            $cond = null;
+            if (!$this->consume(';')) {
+                $cond = $this->expr();
+                $this->expect(';');
+            }
+            $inc = null;
+            if (!$this->consume(')')) {
+                $inc = $this->expr();
+                $this->expect(')');
+            }
+            $then = $this->stmt();
+            return new Node(
+                kind: NodeKind::FOR,
+                cond: $cond,
+                then: $then,
+                init: $init,
+                inc: $inc
             );
         }
 

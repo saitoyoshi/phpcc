@@ -139,4 +139,12 @@ assert 3 "a=2; if (a==1) a=2; else a=3; return a;"
 assert 3 "if (1) if (0) return 2; else return 3; else return 4;"
 assert 4 "if (0) if (0) return 2; else return 3; else return 4;"
 
+# --- ステップ16 のテストケース (for 文) ---
+assert 45 "a=0; for (i=0; i<10; i=i+1) a=a+i; return a;"
+assert 45 "a=0; for (i=0; i<10; i=i+1) { a=a+i; } return a;"
+assert 5 "a=0; for (; a<5; a=a+1) ; return a;"
+assert 45 "a=0; i=0; for (; i<10; ) { a=a+i; i=i+1; } return a;"
+assert 10 "for (a=0; a<10; a=a+1) ; return a;"
+assert 5 "a=0; for (;;) { a=a+1; if (a==5) return a; }"
+
 echo "OK"

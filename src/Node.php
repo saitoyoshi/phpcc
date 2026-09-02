@@ -18,9 +18,11 @@ class Node {
      * @param int|null $val 数値データ (数値ノードの場合)
      * @param int|null $offset ベースポインタからのオフセット (ローカル変数ノードの場合)
      * @param array<Node> $body ブロック文内の文ノードのリスト (ブロック文ノードの場合)
-     * @param Node|null $cond 条件式ノード (if文の場合)
-     * @param Node|null $then 真の場合に実行する文ノード (if文の場合)
+     * @param Node|null $cond 条件式ノード (if文, for文の場合)
+     * @param Node|null $then 真の場合に実行する文ノード (if文, for文の場合)
      * @param Node|null $els 偽の場合に実行する文ノード (if文の場合)
+     * @param Node|null $init 初期化式ノード (for文の場合)
+     * @param Node|null $inc 更新式/増分式ノード (for文の場合)
      */
     public function __construct(
         public NodeKind $kind,
@@ -31,6 +33,8 @@ class Node {
         public array $body = [],
         public ?Node $cond = null,
         public ?Node $then = null,
-        public ?Node $els = null
+        public ?Node $els = null,
+        public ?Node $init = null,
+        public ?Node $inc = null
     ) {}
 }

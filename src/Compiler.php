@@ -6,7 +6,7 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ15では、"if" 文および "else" 節に対応しました。
+ * ステップ16では、"for" 文（ループ制御構文）に対応しました。
  */
 class Compiler {
 
@@ -158,12 +158,36 @@ class Compiler {
             return;
         }
 
-        // 4. 空文 (;) の場合: 何も実行せず通過します
+        // 4. for 文の場合: ループ制御フローを生成します
+        if ($node->kind === NodeKind::FOR) {
+            $seq = $this->labelSeq++;
+            if ($node->init !== null) {
+                $this->genExpr($node->init, $asm);
+                $asm[] = "  pop rax";
+            }
+            $asm[] = ".Lbegin{$seq}:";
+            if ($node->cond !== null) {
+                $this->genExpr($node->cond, $asm);
+                $asm[] = "  pop rax";
+                $asm[] = "  cmp rax, 0";
+                $asm[] = "  je .Lend{$seq}";
+            }
+            $this->genStmt($node->then, $asm);
+            if ($node->inc !== null) {
+                $this->genExpr($node->inc, $asm);
+                $asm[] = "  pop rax";
+            }
+            $asm[] = "  jmp .Lbegin{$seq}";
+            $asm[] = ".Lend{$seq}:";
+            return;
+        }
+
+        // 5. 空文 (;) の場合: 何も実行せず通過します
         if ($node->kind === NodeKind::NULL_STMT) {
             return;
         }
 
-        // 5. 式文 (expr ;) の場合:
+        // 6. 式文 (expr ;) の場合:
         // 式を評価して結果をスタックに積み、pop rax でスタックを清掃して RAX に残します
         $this->genExpr($node, $asm);
         $asm[] = "  pop rax";
