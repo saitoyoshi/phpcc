@@ -6,7 +6,7 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ16では、"for" 文（ループ制御構文）に対応しました。
+ * ステップ17では、"while" 文（条件ループ制御構文）に対応しました。
  */
 class Compiler {
 
@@ -182,12 +182,26 @@ class Compiler {
             return;
         }
 
-        // 5. 空文 (;) の場合: 何も実行せず通過します
+        // 5. while 文の場合: ループ制御フローを生成します
+        if ($node->kind === NodeKind::WHILE) {
+            $seq = $this->labelSeq++;
+            $asm[] = ".Lbegin{$seq}:";
+            $this->genExpr($node->cond, $asm);
+            $asm[] = "  pop rax";
+            $asm[] = "  cmp rax, 0";
+            $asm[] = "  je .Lend{$seq}";
+            $this->genStmt($node->then, $asm);
+            $asm[] = "  jmp .Lbegin{$seq}";
+            $asm[] = ".Lend{$seq}:";
+            return;
+        }
+
+        // 6. 空文 (;) の場合: 何も実行せず通過します
         if ($node->kind === NodeKind::NULL_STMT) {
             return;
         }
 
-        // 6. 式文 (expr ;) の場合:
+        // 7. 式文 (expr ;) の場合:
         // 式を評価して結果をスタックに積み、pop rax でスタックを清掃して RAX に残します
         $this->genExpr($node, $asm);
         $asm[] = "  pop rax";

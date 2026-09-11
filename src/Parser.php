@@ -13,6 +13,7 @@ namespace Compiler;
  * stmt       = "return" expr ";"
  *            | "if" "(" expr ")" stmt ("else" stmt)?
  *            | "for" "(" expr? ";" expr? ";" expr? ")" stmt
+ *            | "while" "(" expr ")" stmt
  *            | "{" stmt* "}"
  *            | ";"
  *            | expr ";"
@@ -156,6 +157,19 @@ class Parser {
                 then: $then,
                 init: $init,
                 inc: $inc
+            );
+        }
+
+        // "while" 文の解析
+        if ($this->consume('while')) {
+            $this->expect('(');
+            $cond = $this->expr();
+            $this->expect(')');
+            $then = $this->stmt();
+            return new Node(
+                kind: NodeKind::WHILE,
+                cond: $cond,
+                then: $then
             );
         }
 

@@ -24,4 +24,5 @@ enum NodeKind: string {
     case NULL_STMT = 'NULL_STMT'; // 空文 (;)
     case IF        = 'IF';        // if 文
     case FOR       = 'FOR';       // for 文
+    case WHILE     = 'WHILE';     // while 文
 }

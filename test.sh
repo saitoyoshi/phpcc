@@ -147,4 +147,10 @@ assert 45 "a=0; i=0; for (; i<10; ) { a=a+i; i=i+1; } return a;"
 assert 10 "for (a=0; a<10; a=a+1) ; return a;"
 assert 5 "a=0; for (;;) { a=a+1; if (a==5) return a; }"
 
+# --- ステップ17 のテストケース (while 文) ---
+assert 10 "a=0; while (a<10) a=a+1; return a;"
+assert 10 "a=0; while (a<10) { a=a+1; } return a;"
+assert 45 "a=0; i=0; while (i<10) { a=a+i; i=i+1; } return a;"
+assert 10 "a=10; while (a<10) a=a+1; return a;"
+
 echo "OK"
