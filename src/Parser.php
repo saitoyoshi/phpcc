@@ -108,14 +108,14 @@ class Parser {
      */
     private function stmt(): Node {
         // "return" 文の解析
-        if ($this->consume('return')) {
-            $node = new Node(NodeKind::RETURN, $this->expr());
+        if ($tok = $this->consume('return')) {
+            $node = new Node(NodeKind::RETURN, $this->expr(), tok: $tok);
             $this->expect(';');
             return $node;
         }
 
         // "if" 文の解析
-        if ($this->consume('if')) {
+        if ($tok = $this->consume('if')) {
             $this->expect('(');
             $cond = $this->expr();
             $this->expect(')');
@@ -128,12 +128,13 @@ class Parser {
                 kind: NodeKind::IF,
                 cond: $cond,
                 then: $then,
-                els: $els
+                els: $els,
+                tok: $tok
             );
         }
 
         // "for" 文の解析
-        if ($this->consume('for')) {
+        if ($tok = $this->consume('for')) {
             $this->expect('(');
             $init = null;
             if (!$this->consume(';')) {
@@ -156,12 +157,13 @@ class Parser {
                 cond: $cond,
                 then: $then,
                 init: $init,
-                inc: $inc
+                inc: $inc,
+                tok: $tok
             );
         }
 
         // "while" 文の解析
-        if ($this->consume('while')) {
+        if ($tok = $this->consume('while')) {
             $this->expect('(');
             $cond = $this->expr();
             $this->expect(')');
@@ -169,12 +171,13 @@ class Parser {
             return new Node(
                 kind: NodeKind::WHILE,
                 cond: $cond,
-                then: $then
+                then: $then,
+                tok: $tok
             );
         }
 
         // "{" stmt* "}" ブロック文（複文）の解析
-        if ($this->consume('{')) {
+        if ($tok = $this->consume('{')) {
             $body = [];
             while (!$this->consume('}')) {
                 if ($this->token->kind === TokenKind::EOF) {
@@ -182,12 +185,12 @@ class Parser {
                 }
                 $body[] = $this->stmt();
             }
-            return new Node(kind: NodeKind::BLOCK, body: $body);
+            return new Node(kind: NodeKind::BLOCK, body: $body, tok: $tok);
         }
 
         // 空文 (";") の解析
-        if ($this->consume(';')) {
-            return new Node(NodeKind::NULL_STMT);
+        if ($tok = $this->consume(';')) {
+            return new Node(NodeKind::NULL_STMT, tok: $tok);
         }
 
         // 式文 (expr ";") の解析
@@ -214,8 +217,8 @@ class Parser {
      */
     private function assign(): Node {
         $node = $this->equality();
-        if ($this->consume('=')) {
-            $node = new Node(NodeKind::ASSIGN, $node, $this->assign());
+        if ($tok = $this->consume('=')) {
+            $node = new Node(NodeKind::ASSIGN, $node, $this->assign(), tok: $tok);
         }
         return $node;
     }
@@ -230,10 +233,10 @@ class Parser {
         $node = $this->relational();
 
         while (true) {
-            if ($this->consume('==')) {
-                $node = new Node(NodeKind::EQ, $node, $this->relational());
-            } elseif ($this->consume('!=')) {
-                $node = new Node(NodeKind::NE, $node, $this->relational());
+            if ($tok = $this->consume('==')) {
+                $node = new Node(NodeKind::EQ, $node, $this->relational(), tok: $tok);
+            } elseif ($tok = $this->consume('!=')) {
+                $node = new Node(NodeKind::NE, $node, $this->relational(), tok: $tok);
             } else {
                 return $node;
             }
@@ -250,14 +253,14 @@ class Parser {
         $node = $this->add();
 
         while (true) {
-            if ($this->consume('<')) {
-                $node = new Node(NodeKind::LT, $node, $this->add());
-            } elseif ($this->consume('<=')) {
-                $node = new Node(NodeKind::LE, $node, $this->add());
-            } elseif ($this->consume('>')) {
-                $node = new Node(NodeKind::LT, $this->add(), $node);
-            } elseif ($this->consume('>=')) {
-                $node = new Node(NodeKind::LE, $this->add(), $node);
+            if ($tok = $this->consume('<')) {
+                $node = new Node(NodeKind::LT, $node, $this->add(), tok: $tok);
+            } elseif ($tok = $this->consume('<=')) {
+                $node = new Node(NodeKind::LE, $node, $this->add(), tok: $tok);
+            } elseif ($tok = $this->consume('>')) {
+                $node = new Node(NodeKind::LT, $this->add(), $node, tok: $tok);
+            } elseif ($tok = $this->consume('>=')) {
+                $node = new Node(NodeKind::LE, $this->add(), $node, tok: $tok);
             } else {
                 return $node;
             }
@@ -274,10 +277,10 @@ class Parser {
         $node = $this->mul();
 
         while (true) {
-            if ($this->consume('+')) {
-                $node = new Node(NodeKind::ADD, $node, $this->mul());
-            } elseif ($this->consume('-')) {
-                $node = new Node(NodeKind::SUB, $node, $this->mul());
+            if ($tok = $this->consume('+')) {
+                $node = new Node(NodeKind::ADD, $node, $this->mul(), tok: $tok);
+            } elseif ($tok = $this->consume('-')) {
+                $node = new Node(NodeKind::SUB, $node, $this->mul(), tok: $tok);
             } else {
                 return $node;
             }
@@ -294,10 +297,10 @@ class Parser {
         $node = $this->unary();
 
         while (true) {
-            if ($this->consume('*')) {
-                $node = new Node(NodeKind::MUL, $node, $this->unary());
-            } elseif ($this->consume('/')) {
-                $node = new Node(NodeKind::DIV, $node, $this->unary());
+            if ($tok = $this->consume('*')) {
+                $node = new Node(NodeKind::MUL, $node, $this->unary(), tok: $tok);
+            } elseif ($tok = $this->consume('/')) {
+                $node = new Node(NodeKind::DIV, $node, $this->unary(), tok: $tok);
             } else {
                 return $node;
             }
@@ -314,8 +317,13 @@ class Parser {
         if ($this->consume('+')) {
             return $this->unary();
         }
-        if ($this->consume('-')) {
-            return new Node(NodeKind::SUB, new Node(NodeKind::NUM, null, null, 0), $this->unary());
+        if ($tok = $this->consume('-')) {
+            return new Node(
+                NodeKind::SUB,
+                new Node(NodeKind::NUM, null, null, 0, tok: $tok),
+                $this->unary(),
+                tok: $tok
+            );
         }
         return $this->primary();
     }
@@ -336,30 +344,32 @@ class Parser {
 
         // ローカル変数（識別子）の解析
         if ($this->token->kind === TokenKind::IDENT) {
-            $varName = $this->token->val;
+            $tok = $this->token;
+            $varName = $tok->val;
             $lvar = $this->registerLVar($varName);
-            $node = new Node(NodeKind::LVAR, null, null, null, $lvar->offset);
             $this->token = $this->token->next;
-            return $node;
+            return new Node(NodeKind::LVAR, null, null, null, $lvar->offset, tok: $tok);
         }
 
         // 数値ノードの解析
-        return new Node(NodeKind::NUM, null, null, $this->expectNumber());
+        $tok = $this->token;
+        return new Node(NodeKind::NUM, null, null, $this->expectNumber(), tok: $tok);
     }
 
     /**
-     * 現在のトークンが指定された記号 ($op) である場合、トークンを1つ進めて true を返します。
-     * そうでない場合はトークンを進めずに false を返します。
+     * 現在のトークンが指定された記号 ($op) である場合、そのトークンを返してトークンを1つ進めます。
+     * そうでない場合はトークンを進めずに null を返します。
      *
      * @param string $op 期待する記号文字列 (例: "+", "*", "(")
-     * @return bool 記号と一致した場合は true、一致しない場合は false
+     * @return Token|null 記号と一致した場合はそのトークン、一致しない場合は null
      */
-    private function consume(string $op): bool {
+    private function consume(string $op): ?Token {
         if ($this->token->kind !== TokenKind::RESERVED || $this->token->val !== $op) {
-            return false;
+            return null;
         }
+        $tok = $this->token;
         $this->token = $this->token->next;
-        return true;
+        return $tok;
     }
 
     /**
@@ -367,13 +377,17 @@ class Parser {
      * 異なる場合はエラーを出力してプログラムを終了します。
      *
      * @param string $op 期待する記号文字列
+     * @return Token 一致したトークン
      */
-    private function expect(string $op): void {
+    private function expect(string $op): Token {
         if ($this->token->kind !== TokenKind::RESERVED || $this->token->val !== $op) {
             Compiler::errorAt($this->input, $this->token->pos, "'{$op}' がありません");
         }
+        $tok = $this->token;
         $this->token = $this->token->next;
+        return $tok;
     }
+
 
     /**
      * 現在のトークンが数値であることを要求し、その数値 (int) を返してトークンを1つ進めます。

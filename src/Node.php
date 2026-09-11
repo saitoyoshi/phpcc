@@ -23,6 +23,7 @@ class Node {
      * @param Node|null $els 偽の場合に実行する文ノード (if文の場合)
      * @param Node|null $init 初期化式ノード (for文の場合)
      * @param Node|null $inc 更新式/増分式ノード (for文の場合)
+     * @param Token|null $tok 対応する代表トークン (エラーメッセージ位置指摘用)
      */
     public function __construct(
         public NodeKind $kind,
@@ -35,6 +36,8 @@ class Node {
         public ?Node $then = null,
         public ?Node $els = null,
         public ?Node $init = null,
-        public ?Node $inc = null
+        public ?Node $inc = null,
+        public ?Token $tok = null
     ) {}
 }
+

@@ -10,6 +10,9 @@ namespace Compiler;
  */
 class Compiler {
 
+    /** @var string コンパイル対象のソースコード文字列 */
+    private string $input = '';
+
     /** @var int ユニークなジャンプラベル用の連番カウンタ */
     private int $labelSeq = 0;
 
@@ -40,12 +43,40 @@ class Compiler {
     }
 
     /**
+     * トークンの位置情報を用いてエラーメッセージを出力して終了するヘルパー関数
+     *
+     * @param string $input ソースコード全体の文字列
+     * @param Token $tok エラーが発生したトークン
+     * @param string $message エラーの説明メッセージ
+     * @return never
+     */
+    public static function errorTok(string $input, Token $tok, string $message): never {
+        self::errorAt($input, $tok->pos, $message);
+    }
+
+    /**
+     * ノードに対応する代表トークンの位置でエラーを出力して終了します。
+     * 代表トークンが存在しない場合は一般的なエラーメッセージを出力します。
+     *
+     * @param Node $node 対象のASTノード
+     * @param string $message エラーの説明メッセージ
+     * @return never
+     */
+    private function errorAtNode(Node $node, string $message): never {
+        if ($node->tok !== null) {
+            self::errorAt($this->input, $node->tok->pos, $message);
+        }
+        self::error($message);
+    }
+
+    /**
      * ソースコード文字列を受け取り、コンパイル（アセンブリコードの生成）を行います。
      *
      * @param string $input 入力文字列 (例: "a = 3; b = 5 * 6; a + b;")
      * @return string 生成された Intel 構文の x86-64 アセンブリコード
      */
     public function compile(string $input): string {
+        $this->input = $input;
         $this->labelSeq = 0;
 
         // 1. 字句解析 (Tokenizer) : 文字列をトークン連結リストに分割します
@@ -101,7 +132,7 @@ class Compiler {
      */
     private function genLval(Node $node, array &$asm): void {
         if ($node->kind !== NodeKind::LVAR) {
-            self::error("代入の左辺値が変数ではありません");
+            $this->errorAtNode($node, "代入の左辺値が変数ではありません");
         }
 
         // ベースポインタ (rbp) から変数のオフセットを引いてアドレスを計算し、スタックに push します
@@ -289,7 +320,7 @@ class Compiler {
                 $asm[] = "  movzb rax, al";
                 break;
             default:
-                self::error("未対応の式ノードです: {$node->kind->value}");
+                $this->errorAtNode($node, "未対応の式ノードです: {$node->kind->value}");
         }
 
         // 計算結果 (RAX) をスタックに push して戻します
