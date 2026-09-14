@@ -43,8 +43,8 @@ class Tokenizer {
                 continue;
             }
 
-            // 3. 1文字の記号 (+, -, *, /, (, ), <, >, ;, =, {, }) の処理
-            if (in_array($char, ['+', '-', '*', '/', '(', ')', '<', '>', ';', '=', '{', '}'], true)) {
+            // 3. 1文字の記号 (+, -, *, /, (, ), <, >, ;, =, {, }, &) の処理
+            if (in_array($char, ['+', '-', '*', '/', '(', ')', '<', '>', ';', '=', '{', '}', '&'], true)) {
                 $token = new Token(TokenKind::RESERVED, $char, $p);
                 $cur->next = $token;
                 $cur = $token;

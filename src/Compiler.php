@@ -6,7 +6,7 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ17では、"while" 文（条件ループ制御構文）に対応しました。
+ * ステップ20では、単項の & (アドレス演算子) と * (間接参照演算子) に対応しました。
  */
 class Compiler {
 
@@ -124,21 +124,29 @@ class Compiler {
     }
 
     /**
-     * ローカル変数のメモリ番地 (アドレス) を計算してスタックに push します。
-     * ノードが変数 (LVAR) でない場合は構文エラーとなります。
+     * 左辺値（変数またはポインタ間接参照）のメモリ番地 (アドレス) を計算してスタックに push します。
+     * ノードが左辺値でない場合は構文エラーとなります。
      *
      * @param Node $node 対象のASTノード
      * @param array &$asm 生成されるアセンブリコード行の配列
      */
     private function genLval(Node $node, array &$asm): void {
-        if ($node->kind !== NodeKind::LVAR) {
-            $this->errorAtNode($node, "代入の左辺値が変数ではありません");
+        // 間接参照 (*ptr) が代入の左辺値に来た場合 (例: *ptr = 3;)
+        // ポインタ式 (ptr) を評価した値そのものが代入先のアドレスになります
+        if ($node->kind === NodeKind::DEREF) {
+            $this->genExpr($node->lhs, $asm);
+            return;
         }
 
-        // ベースポインタ (rbp) から変数のオフセットを引いてアドレスを計算し、スタックに push します
-        $asm[] = "  mov rax, rbp";
-        $asm[] = "  sub rax, {$node->offset}";
-        $asm[] = "  push rax";
+        // 変数の場合: ベースポインタ (rbp) から変数のオフセットを引いてアドレスを計算し、スタックに push します
+        if ($node->kind === NodeKind::LVAR) {
+            $asm[] = "  mov rax, rbp";
+            $asm[] = "  sub rax, {$node->offset}";
+            $asm[] = "  push rax";
+            return;
+        }
+
+        $this->errorAtNode($node, "代入の左辺値が変数またはポインタ参照ではありません");
     }
 
     /**
@@ -255,6 +263,21 @@ class Compiler {
         // ローカル変数参照ノードの場合は、変数のアドレスから値をロードしてスタックに push します
         if ($node->kind === NodeKind::LVAR) {
             $this->genLval($node, $asm);
+            $asm[] = "  pop rax";
+            $asm[] = "  mov rax, [rax]";
+            $asm[] = "  push rax";
+            return;
+        }
+
+        // 単項 & (アドレス取得) の場合は、オペランドの左辺値（メモリアドレス）をスタックに push します
+        if ($node->kind === NodeKind::ADDR) {
+            $this->genLval($node->lhs, $asm);
+            return;
+        }
+
+        // 単項 * (ポインタ間接参照) の場合は、オペランドを評価して得たアドレスから値をロードしてスタックに push します
+        if ($node->kind === NodeKind::DEREF) {
+            $this->genExpr($node->lhs, $asm);
             $asm[] = "  pop rax";
             $asm[] = "  mov rax, [rax]";
             $asm[] = "  push rax";

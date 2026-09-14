@@ -23,7 +23,10 @@ namespace Compiler;
  * relational = add ("<" add | "<=" add | ">" add | ">=" add)*
  * add        = mul ("+" mul | "-" mul)*
  * mul        = unary ("*" unary | "/" unary)*
- * unary      = ("+" | "-")? unary | primary
+ * unary      = ("+" | "-")? unary
+ *            | "*" unary
+ *            | "&" unary
+ *            | primary
  * primary    = num | ident | "(" expr ")"
  */
 class Parser {
@@ -308,8 +311,11 @@ class Parser {
     }
 
     /**
-     * unary = ("+" | "-")? unary | primary
-     * 単項プラス・単項マイナスを解析します（優先度: 高）
+     * unary = ("+" | "-")? unary
+     *       | "*" unary
+     *       | "&" unary
+     *       | primary
+     * 単項演算子 (+, -, *, &) を解析します（優先度: 高）
      *
      * @return Node
      */
@@ -324,6 +330,12 @@ class Parser {
                 $this->unary(),
                 tok: $tok
             );
+        }
+        if ($tok = $this->consume('&')) {
+            return new Node(NodeKind::ADDR, $this->unary(), tok: $tok);
+        }
+        if ($tok = $this->consume('*')) {
+            return new Node(NodeKind::DEREF, $this->unary(), tok: $tok);
         }
         return $this->primary();
     }

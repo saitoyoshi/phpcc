@@ -25,4 +25,6 @@ enum NodeKind: string {
     case IF        = 'IF';        // if 文
     case FOR       = 'FOR';       // for 文
     case WHILE     = 'WHILE';     // while 文
+    case ADDR      = 'ADDR';      // 単項 & (アドレス取得)
+    case DEREF     = 'DEREF';     // 単項 * (ポインタ間接参照)
 }

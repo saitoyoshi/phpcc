@@ -153,4 +153,13 @@ assert 10 "a=0; while (a<10) { a=a+1; } return a;"
 assert 45 "a=0; i=0; while (i<10) { a=a+i; i=i+1; } return a;"
 assert 10 "a=10; while (a<10) a=a+1; return a;"
 
+# --- ステップ20 のテストケース (単項 & と *) ---
+assert 3 "x=3; return *&x;"
+assert 3 "x=3; y=&x; return *y;"
+assert 3 "x=3; y=&x; z=&y; return **z;"
+assert 5 "x=3; y=&x; *y=5; return x;"
+assert 5 "x=3; y=5; z=&x; *z=5; return x;"
+assert 7 "x=3; y=5; p=&x; q=&y; *p=2; *q=5; return *p+*q;"
+
 echo "OK"
+
