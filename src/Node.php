@@ -9,6 +9,7 @@ namespace Compiler;
  * 二項演算ノード (+, -, *, /) は左辺 ($lhs) と右辺 ($rhs) の子ノードを持ち、
  * 数値ノードは数値 ($val) を、ローカル変数ノードはベースポインタ相対オフセット ($offset) を保持します。
  * ブロック文ノード ({ ... }) はブロック内の文のリスト ($body) を保持します。
+ * ステップ21より、各ノードの式の評価結果の型 ($type) を保持します。
  */
 class Node {
     /**
@@ -24,6 +25,8 @@ class Node {
      * @param Node|null $init 初期化式ノード (for文の場合)
      * @param Node|null $inc 更新式/増分式ノード (for文の場合)
      * @param Token|null $tok 対応する代表トークン (エラーメッセージ位置指摘用)
+     * @param Type|null $type 式ノードの型 (ステップ21で追加)
+     * @param LVar|null $var ローカル変数ノードの場合の変数情報 (ステップ21で追加)
      */
     public function __construct(
         public NodeKind $kind,
@@ -37,7 +40,8 @@ class Node {
         public ?Node $els = null,
         public ?Node $init = null,
         public ?Node $inc = null,
-        public ?Token $tok = null
+        public ?Token $tok = null,
+        public ?Type $type = null,
+        public ?LVar $var = null
     ) {}
 }
-

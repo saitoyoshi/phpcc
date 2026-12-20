@@ -102,10 +102,11 @@ class Parser {
      * stmt = "return" expr ";"
      *      | "if" "(" expr ")" stmt ("else" stmt)?
      *      | "for" "(" expr? ";" expr? ";" expr? ")" stmt
+     *      | "while" "(" expr ")" stmt
      *      | "{" stmt* "}"
      *      | ";"
      *      | expr ";"
-     * 文（ステートメント）を解析します
+     * 文を解析します
      *
      * @return Node
      */
@@ -139,22 +140,27 @@ class Parser {
         // "for" 文の解析
         if ($tok = $this->consume('for')) {
             $this->expect('(');
+
             $init = null;
             if (!$this->consume(';')) {
                 $init = $this->expr();
                 $this->expect(';');
             }
+
             $cond = null;
             if (!$this->consume(';')) {
                 $cond = $this->expr();
                 $this->expect(';');
             }
+
             $inc = null;
             if (!$this->consume(')')) {
                 $inc = $this->expr();
                 $this->expect(')');
             }
+
             $then = $this->stmt();
+
             return new Node(
                 kind: NodeKind::FOR,
                 cond: $cond,
@@ -360,7 +366,7 @@ class Parser {
             $varName = $tok->val;
             $lvar = $this->registerLVar($varName);
             $this->token = $this->token->next;
-            return new Node(NodeKind::LVAR, null, null, null, $lvar->offset, tok: $tok);
+            return new Node(NodeKind::LVAR, null, null, null, $lvar->offset, tok: $tok, var: $lvar);
         }
 
         // 数値ノードの解析

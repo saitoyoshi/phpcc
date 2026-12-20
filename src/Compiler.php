@@ -6,7 +6,7 @@ namespace Compiler;
  * Compiler クラス
  * 
  * C言語サブセットのソースコードを受け取り、対応する x86-64 アセンブリコード（Intel構文）を生成するメインクラスです。
- * ステップ20では、単項の & (アドレス演算子) と * (間接参照演算子) に対応しました。
+ * ステップ21では、ポインタの加算・減算（ポインタ演算）に対応しました。
  */
 class Compiler {
 
@@ -87,7 +87,11 @@ class Compiler {
         $parser = new Parser();
         $code = $parser->parse($input, $token);
 
-        // 3. コード生成 (CodeGen) : AST 配列から x86-64 アセンブリコードを生成します
+        // 3. 型検査・型推論 (TypeAnalyzer) : AST の各ノードに型情報を付与します (ステップ21)
+        $typeAnalyzer = new TypeAnalyzer();
+        $typeAnalyzer->analyze($code);
+
+        // 4. コード生成 (CodeGen) : AST 配列から x86-64 アセンブリコードを生成します
         $asm = [];
 
         // Intel構文のアセンブラ指示子と main 関数の宣言を出力します
@@ -308,40 +312,74 @@ class Compiler {
         // ノードの種類に応じた x86-64 命令を出力します
         switch ($node->kind) {
             case NodeKind::ADD:
+                // ポインタ加算のスケーリング処理:
+                // ptr + num: num (RDI) を baseSize 倍する
+                if ($node->lhs->type !== null && $node->lhs->type->isPointer()) {
+                    $scale = $node->lhs->type->baseSize();
+                    $asm[] = "  imul rdi, {$scale}";
+                } elseif ($node->rhs->type !== null && $node->rhs->type->isPointer()) {
+                    // num + ptr: num (RAX) を baseSize 倍する
+                    $scale = $node->rhs->type->baseSize();
+                    $asm[] = "  imul rax, {$scale}";
+                }
                 $asm[] = "  add rax, rdi";
                 break;
+
             case NodeKind::SUB:
+                // ポインタ減算のスケーリング処理:
+                // ptr1 - ptr2: (ptr1 - ptr2) の結果を baseSize で除算（要素数を算出）
+                if ($node->lhs->type !== null && $node->lhs->type->isPointer() &&
+                    $node->rhs->type !== null && $node->rhs->type->isPointer()) {
+                    $scale = $node->lhs->type->baseSize();
+                    $asm[] = "  sub rax, rdi";
+                    $asm[] = "  cqo";
+                    $asm[] = "  mov rdi, {$scale}";
+                    $asm[] = "  idiv rdi";
+                    break;
+                }
+                // ptr - num: num (RDI) を baseSize 倍する
+                if ($node->lhs->type !== null && $node->lhs->type->isPointer()) {
+                    $scale = $node->lhs->type->baseSize();
+                    $asm[] = "  imul rdi, {$scale}";
+                }
                 $asm[] = "  sub rax, rdi";
                 break;
+
             case NodeKind::MUL:
                 $asm[] = "  imul rax, rdi";
                 break;
+
             case NodeKind::DIV:
                 // RAX を RDX:RAX にサイン拡張 (cqo) し、idiv で除算を行います
                 // idiv rdi は (RDX:RAX / RDI) を計算し、商を RAX に、余りを RDX に格納します
                 $asm[] = "  cqo";
                 $asm[] = "  idiv rdi";
                 break;
+
             case NodeKind::EQ:
                 $asm[] = "  cmp rax, rdi";
                 $asm[] = "  sete al";
                 $asm[] = "  movzb rax, al";
                 break;
+
             case NodeKind::NE:
                 $asm[] = "  cmp rax, rdi";
                 $asm[] = "  setne al";
                 $asm[] = "  movzb rax, al";
                 break;
+
             case NodeKind::LT:
                 $asm[] = "  cmp rax, rdi";
                 $asm[] = "  setl al";
                 $asm[] = "  movzb rax, al";
                 break;
+
             case NodeKind::LE:
                 $asm[] = "  cmp rax, rdi";
                 $asm[] = "  setle al";
                 $asm[] = "  movzb rax, al";
                 break;
+
             default:
                 $this->errorAtNode($node, "未対応の式ノードです: {$node->kind->value}");
         }

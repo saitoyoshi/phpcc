@@ -161,5 +161,14 @@ assert 5 "x=3; y=&x; *y=5; return x;"
 assert 5 "x=3; y=5; z=&x; *z=5; return x;"
 assert 7 "x=3; y=5; p=&x; q=&y; *p=2; *q=5; return *p+*q;"
 
+# --- ステップ21 のテストケース (ポインタ演算) ---
+assert 3 "x=3; y=5; p=&y; return *(p+1);"
+assert 3 "x=3; y=5; p=&y; return *(1+p);"
+assert 5 "x=3; y=5; p=&x; return *(p-1);"
+assert 7 "x=3; y=5; p=&y; *(p+1)=7; return x;"
+assert 7 "x=3; y=5; p=&y; *(1+p)=7; return x;"
+assert 1 "x=3; y=5; p=&y; q=&x; return q-p;"
+assert 2 "x=3; y=5; z=7; p=&z; q=&x; return q-p;"
+
 echo "OK"
 
